@@ -1,0 +1,43 @@
+%% test-leak.tex
+%% =============
+%% The graphics state is changed in front of \includegraphics with
+%% operators in the content stream of the page: line width, cap, join,
+%% miter limit, dash, colours and the text state.  sample-text.pdf and
+%% sample-lines.pdf set none of them (sample-lines.pdf sets the stroking
+%% colour).
+%% With \GFXPDFref, the graphics state is not changed.
+\input{test-common}
+\usepackage{tcolorbox}
+\begin{document}
+%% page 1: everything at once
+\GFXPDFleak{0.2 w 1 J 1 j 1 M [6 4] 0 d 1 0 0 RG 0 0 1 rg
+  3 Tc 10 Tw 60 Tz 1 Tr 5 Ts}%
+\includegraphics{sample-text.pdf}
+
+\includegraphics[width=8cm]{sample-text.pdf}
+
+\includegraphics{\GFXPDFfile{sample-lines.pdf}{sample-lines-ref.pdf}}
+\newpage
+%% page 2: the line parameters
+\GFXPDFleak{4 w 2 J 2 j [1 3] 2 d}%
+\includegraphics{sample-text.pdf}
+
+\includegraphics[angle=20,scale=.8]%
+  {\GFXPDFfile{sample-lines.pdf}{sample-lines-ref.pdf}}
+\newpage
+%% page 3: the colours
+\GFXPDFleak{0 1 0 rg 1 0 1 RG}%
+\includegraphics{sample-text.pdf}
+\newpage
+%% page 4: the text state
+\GFXPDFleak{2 Tr 0.3 w 4 Tc 140 Tz -8 Ts}%
+\includegraphics{sample-text.pdf}
+\newpage
+%% page 5: in a tcolorbox, after the box has set its own line width
+\begin{tcolorbox}
+  \GFXPDFleak{1 Tr 3 w [2 2] 0 d}%
+  \includegraphics[width=.5\linewidth]{sample-text.pdf}%
+  \includegraphics[width=.5\linewidth]%
+    {\GFXPDFfile{sample-lines.pdf}{sample-lines-ref.pdf}}
+\end{tcolorbox}
+\end{document}

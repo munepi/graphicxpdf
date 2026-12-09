@@ -1,0 +1,16 @@
+%% test-basic.tex
+%% ==============
+%% sample-lines.pdf outside and inside a tcolorbox.  tcolorbox sets the
+%% line width to 0.3985bp, and sample-lines.pdf has no "w" for its line
+%% of 1bp.  With \GFXPDFref, sample-lines-ref.pdf, which has "1 w", is
+%% taken.
+\input{test-common}
+\usepackage{tcolorbox}
+\begin{document}
+\includegraphics[width=5cm]{\GFXPDFfile{sample-lines.pdf}{sample-lines-ref.pdf}}
+
+\begin{tcolorbox}
+  \includegraphics[width=\linewidth]%
+    {\GFXPDFfile{sample-lines.pdf}{sample-lines-ref.pdf}}
+\end{tcolorbox}
+\end{document}

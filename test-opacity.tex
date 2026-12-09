@@ -1,0 +1,56 @@
+%% test-opacity.tex
+%% ================
+%% An opacity and a blend mode that are set around \includegraphics
+%% (with TikZ): sample-fill.pdf has no ExtGState.  resetgstate=full
+%% sets them back for the included page, resetgstate=true does not.
+%% With \GFXPDFref, they are not set: the opacity is 1 and the blend
+%% mode is normal.
+%% The value of resetgstate is taken from \GFXPDFreset (default: full).
+\input{test-common}
+\usepackage{tikz}
+\ifdefined\GFXPDFreset\else\def\GFXPDFreset{full}\fi
+\ifdefined\GFXPDFref
+  \tikzset{leak opacity/.style={}, leak blend/.style={}}
+\else
+  \tikzset{leak opacity/.style={opacity=0.3},
+    leak blend/.style={blend mode=multiply}}
+\fi
+\newcommand\GFXPDFback{\fill[yellow] (-2.2,-.6) rectangle (2.2,.6);}
+\begin{document}
+\graphicxpdfsetup{resetgstate=\GFXPDFreset}
+%% page 1: opacity
+\begin{tikzpicture}
+  \GFXPDFback
+  \begin{scope}[leak opacity]
+    \node {\includegraphics[width=5cm]{sample-fill.pdf}};
+  \end{scope}
+\end{tikzpicture}
+
+\begin{tikzpicture}
+  \GFXPDFback
+  \begin{scope}[leak opacity]
+    \node {\includegraphics[viewport=20 10 120 60,clip,width=4cm]{sample-fill.pdf}};
+  \end{scope}
+\end{tikzpicture}
+
+\begin{tikzpicture}
+  \GFXPDFback
+  \begin{scope}[leak opacity]
+    \node {\includegraphics[angle=30,width=4cm]{sample-fill.pdf}};
+    \node at (5,0) {\includegraphics[width=4cm]{sample-fill.pdf}};
+  \end{scope}
+\end{tikzpicture}
+\newpage
+%% page 2: blend mode
+\begin{tikzpicture}
+  \GFXPDFback
+  \begin{scope}[leak blend]
+    \node {\includegraphics[width=5cm]{sample-fill.pdf}};
+  \end{scope}
+\end{tikzpicture}
+\newpage
+%% page 3: not in a picture: resetgstate=full without any ExtGState
+%% of another package on the page
+\includegraphics[width=5cm]{sample-fill.pdf}
+\fbox{\includegraphics[viewport=20 10 120 60,width=4cm]{sample-fill.pdf}}
+\end{document}
