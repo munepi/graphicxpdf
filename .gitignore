@@ -1,0 +1,15 @@
+*.aux
+*.log
+*.out
+*.toc
+*.dvi
+*.xdv
+*.synctex.gz
+*.term
+test-*.pdf
+sample-*.pdf
+sample-lines.ai
+graphicxpdf.zip
+*~
+.DS_Store
+NEWS.txt
