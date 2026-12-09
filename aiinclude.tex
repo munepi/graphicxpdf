@@ -1,0 +1,49 @@
+\documentclass{article}
+\usepackage{graphicx}
+\usepackage{iftex}
+\usepackage{tcolorbox}
+
+\makeatletter
+%% Write a PDF content-stream literal without moving the origin.
+%%   pdfTeX (PDF mode)    : \pdfliteral page{...}
+%%   LuaTeX (PDF mode)    : \pdfextension literal page{...}
+%%   DVI -> (x)dvipdfmx   : \special{pdf:code ...}
+\ifpdf
+  \ifLuaTeX
+    \newcommand*\gsreset@literal[1]{\pdfextension literal page{#1}}
+  \else
+    \newcommand*\gsreset@literal[1]{\pdfliteral page{#1}}
+  \fi
+\else
+  \newcommand*\gsreset@literal[1]{\special{pdf:code #1}}
+\fi
+
+%% Reset the stroke parameters to the PDF initial graphics state.
+%% Illustrator omits operators whose value equals that initial state
+%% (e.g. "1 w"), so whatever the surrounding code set would leak in.
+\newcommand*\gsreset@params{1 w 0 J 0 j 10 M [] 0 d}
+
+%% \includegraphicsAI[<options>]{<file>}
+%% q and Q are kept in the same \hbox, so they can never be split
+%% across a line or page break.
+\newcommand\includegraphicsAI[2][]{%
+  \leavevmode
+  \hbox{%
+    \gsreset@literal{q \gsreset@params}%
+    \includegraphics[#1]{#2}%
+    \gsreset@literal{Q}%
+  }%
+}
+\makeatother
+
+\begin{document}
+
+\begin{tcolorbox}[title={\texttt{\string\includegraphics}}]
+  \includegraphics[width=\linewidth]{sample-lines.pdf}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title={\texttt{\string\includegraphicsAI}}]
+  \includegraphicsAI[width=\linewidth]{sample-lines.pdf}
+\end{tcolorbox}
+
+\end{document}

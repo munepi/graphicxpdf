@@ -26,6 +26,7 @@ The package also makes `.ai` and `.AI` (Adobe Illustrator, PDF compatible) file 
 | `graphicxpdf.tex` / `.pdf` | Documentation |
 | `make-samples.py` | Writes the PDF files of the tests and of the documentation |
 | `test-*.tex`, `test-check.py` | Test suite (see below) |
+| `aiinclude.tex` | A naive example without the package: `\includegraphicsAI` puts `q`, the line parameters and `Q` around `\includegraphics` (needs `sample-lines.pdf` of `make-samples.py`) |
 
 ## Requirements
 
