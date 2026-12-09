@@ -45,9 +45,20 @@
 %%                        line width, cap, join, miter limit, dash,
 %%                        colours (DeviceGray, black), the text state
 %%                        but the font, rendering intent and flatness;
+%%     resetgstate=full   in addition the parameters that can only be
+%%                        set with an ExtGState dictionary: opacity,
+%%                        blend mode, soft mask, overprint, stroke
+%%                        adjustment and alpha source;
 %%     resetgstate=false  nothing: the output of the driver as it is.
 %%   The key can be given as a package option, with \graphicxpdfsetup
 %%   and as a key of \includegraphics.
+%%   "full" is not the default: an opacity that is set around
+%%   \includegraphics on purpose would no longer apply to a PDF file.
+%%   The page resources are not touched for it:
+%%     dvipdfmx, XeTeX   the specials pdf:bxgstate and pdf:exgstate;
+%%     pdfTeX, LuaTeX    the included page is put into one more form
+%%                       XObject that has the ExtGState dictionary in
+%%                       its own resources.
 %%
 %% Limitations
 %%   * Only the type pdf is wrapped: the output for bitmap images
@@ -57,9 +68,6 @@
 %%     inherited, as they have to be.  The font has no initial value.
 %%   * A line of the width 0 inside the included file ("0 w") is still
 %%     drawn as the thinnest line of the device.
-%%   * The parameters that can only be set with an ExtGState dictionary
-%%     (opacity, blend mode, soft mask, overprint, ...) are not set
-%%     back.
 %%
 %% Supported drivers: pdftex, luatex, dvipdfmx and xetex, i.e.
 %% pdfLaTeX, LuaLaTeX, XeLaTeX and (u)pLaTeX or LaTeX (+ dvipdfmx).
@@ -68,7 +76,8 @@
 %%
 %% Internal macros of graphics/graphics-def that are redefined or
 %% wrapped
-%%   \Ginclude@pdf
+%%   \Ginclude@pdf and, locally with resetgstate=full (pdftex,
+%%   luatex), \Ginclude@@pdftex.
 %%
 \NeedsTeXFormat{LaTeX2e}[2025-11-01]
 \ProvidesExplPackage{graphicxpdf}
@@ -91,15 +100,19 @@
 
 \msg_new:nnnn { graphicxpdf } { unknown-value }
   { Unknown~value~'#1'~for~the~key~'resetgstate'. }
-  { The~values~are~'false'~and~'true'.~The~key~is~left~as~it~is. }
+  { The~values~are~'false',~'true'~and~'full'.~The~key~is~left~as~it~is. }
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% 2. Keys and options
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%% \l__gfxpdf_reset_int: 0 = false, 1 = true
+%% \l__gfxpdf_reset_int: 0 = false, 1 = true, 2 = full
 \int_new:N \l__gfxpdf_reset_int
 \tl_new:N  \l__gfxpdf_option_tl
 \tl_new:N  \l__gfxpdf_driver_tl
+\tl_new:N  \l__gfxpdf_image_tl
+\tl_new:N  \l__gfxpdf_xform_tl
+\prop_new:N \g__gfxpdf_xform_prop
+\box_new:N \l__gfxpdf_image_box
 \box_new:N \l__gfxpdf_wrap_box
 
 %% The value of resetgstate is expanded and its case does not matter,
@@ -110,6 +123,7 @@
       {
         { false } { \int_set:Nn \l__gfxpdf_reset_int { 0 } }
         { true }  { \int_set:Nn \l__gfxpdf_reset_int { 1 } }
+        { full }  { \int_set:Nn \l__gfxpdf_reset_int { 2 } }
       }
       { \msg_error:nnn { graphicxpdf } { unknown-value } {#1} }
   }
@@ -152,7 +166,7 @@
 \IfPackageLoadedF { graphicx }
   { \msg_fatal:nn { graphicxpdf } { no-graphicx } }
 
-%% \includegraphics[resetgstate=<false|true>]: the keys of
+%% \includegraphics[resetgstate=<false|true|full>]: the keys of
 %% \includegraphics are set in a group, so this is for one inclusion
 \define@key { Gin } { resetgstate } [ true ]
   { \keys_set:nn { graphicxpdf } { resetgstate = {#1} } }
@@ -190,6 +204,13 @@
     /RelativeColorimetric~ri~1~i
   }
 
+%% The parameters that can only be set with an ExtGState dictionary
+\tl_const:Nn \c__gfxpdf_extgstate_tl
+  {
+    <<~/Type~/ExtGState~/CA~1~/ca~1~/BM~/Normal~/SMask~/None~
+    /OP~false~/op~false~/OPM~0~/SA~false~/AIS~false~>>
+  }
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% 5. The drivers
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -202,12 +223,21 @@
   {
     %% (x)dvipdfmx places each object with a transformation of its
     %% own inside q ... Q, so q and Q can be written where they are.
+    %% With resetgstate=full, pdf:bxgstate writes "/DPX_GS<n> gs" and
+    %% puts the dictionary into the resources of the page (or of the
+    %% form) on its own; pdf:exgstate ends it for (x)dvipdfmx.
     \cs_new_protected:Npn \__gfxpdf_wrap:n #1
       {
         \tex_hbox:D
           {
             \tex_special:D { pdf:code~q~\c__gfxpdf_operators_tl }
-            #1
+            \int_compare:nNnTF \l__gfxpdf_reset_int = 2
+              {
+                \tex_special:D { pdf:bxgstate~\c__gfxpdf_extgstate_tl }
+                #1
+                \tex_special:D { pdf:exgstate }
+              }
+              {#1}
             \tex_special:D { pdf:code~Q }
           }
       }
@@ -236,7 +266,12 @@
       }
     \cs_new_protected:Npn \__gfxpdf_wrap:n #1
       {
-        \tex_setbox:D \l__gfxpdf_wrap_box \tex_hbox:D {#1}
+        \tex_setbox:D \l__gfxpdf_wrap_box \tex_hbox:D
+          {
+            \int_compare:nNnT \l__gfxpdf_reset_int = 2
+              { \__gfxpdf_full: }
+            #1
+          }
         \tex_hbox:D to \box_wd:N \l__gfxpdf_wrap_box
           {
             \__gfxpdf_save:
@@ -246,6 +281,44 @@
             \__gfxpdf_restore:
             \tex_hss:D
           }
+      }
+    %% resetgstate=full: \Ginclude@pdf of pdftex.def and of luatex.def
+    %% is
+    %%   \Ginclude@@pdftex{\pdfrefximage <n>}
+    %% (\useimageresource <n>), which scales, shifts and clips the
+    %% image.  Here the image itself, at its natural size, is put
+    %% into a form XObject with the ExtGState dictionary in its
+    %% resources: one form for each image, kept for the next time.
+    %% The page resources are not touched.
+    %% (\tex_pdfxform:D, \tex_pdfrefxform:D and \tex_pdflastxform:D
+    %% are \saveboxresource, \useboxresource and
+    %% \lastsavedboxresourceindex with LuaTeX.)
+    \cs_new_protected:Npn \__gfxpdf_full:
+      {
+        \cs_set_eq:NN \__gfxpdf_orig_inner:n \Ginclude@@pdftex
+        \cs_set:Npn \Ginclude@@pdftex ##1
+          { \__gfxpdf_orig_inner:n { \__gfxpdf_image:n {##1} } }
+      }
+    \cs_new_protected:Npn \__gfxpdf_image:n #1
+      {
+        \tl_set:Ne \l__gfxpdf_image_tl {#1}
+        \prop_get:NVNF \g__gfxpdf_xform_prop \l__gfxpdf_image_tl
+          \l__gfxpdf_xform_tl
+          {
+            \tex_setbox:D \l__gfxpdf_image_box \tex_hbox:D
+              {
+                \__gfxpdf_literal:n { /GfxPdfGS~gs }
+                \l__gfxpdf_image_tl
+              }
+            \tex_pdfxform:D
+              resources { /ExtGState~<<~/GfxPdfGS~\c__gfxpdf_extgstate_tl~>> }
+              \l__gfxpdf_image_box
+            \tl_set:Ne \l__gfxpdf_xform_tl
+              { \tex_pdfrefxform:D \tex_the:D \tex_pdflastxform:D }
+            \prop_gput:NVV \g__gfxpdf_xform_prop
+              \l__gfxpdf_image_tl \l__gfxpdf_xform_tl
+          }
+        \l__gfxpdf_xform_tl
       }
   }
 
