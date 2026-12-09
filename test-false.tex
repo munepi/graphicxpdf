@@ -1,0 +1,32 @@
+%% test-false.tex
+%% ==============
+%% resetgstate=false: the content streams of the pages have to be the
+%% same as without the package.  \GFXPDFcase is
+%%   option  the option of the package (\GFXPDFopt is resetgstate=false)
+%%   setup   \graphicxpdfsetup{resetgstate=false}
+%%   key     the key of \includegraphics
+\ifdefined\GFXPDFcase\else\def\GFXPDFcase{key}\fi
+\def\GFXPDFtmp{option}
+\ifx\GFXPDFcase\GFXPDFtmp\def\GFXPDFopt{resetgstate=false}\fi
+\input{test-common}
+\usepackage{tcolorbox}
+\def\GFXPDFtmp{setup}
+\ifx\GFXPDFcase\GFXPDFtmp\graphicxpdfsetup{resetgstate=false}\fi
+\def\GFXPDFtmp{key}
+\ifx\GFXPDFcase\GFXPDFtmp
+  \newcommand\GFXPDFkey{resetgstate=false}
+\else
+  \newcommand\GFXPDFkey{}
+\fi
+\newcommand\T[1][]{%
+  \expandafter\includegraphics\expandafter[\GFXPDFkey,#1]{sample-lines.pdf}}
+\begin{document}
+\T[width=5cm]
+
+\T[viewport=20 10 120 60,clip]
+\T[angle=30,scale=.5]
+
+\begin{tcolorbox}
+  \T[width=\linewidth]
+\end{tcolorbox}
+\end{document}

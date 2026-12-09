@@ -1,0 +1,20 @@
+%% test-image.tex
+%% ==============
+%% Bitmap images (PNG and JPEG): graphicxpdf must not change their
+%% output.  The content streams of the pages have to be the same with
+%% and without the package, also with resetgstate=full.
+%% The images are those of the mwe package.
+\input{test-common}
+\usepackage{tcolorbox}
+\begin{document}
+\includegraphics[width=4cm]{example-image-a.png}
+\includegraphics[width=4cm]{example-image-a.jpg}
+
+\includegraphics[width=3cm,angle=20,resetgstate=full]{example-image-a.png}
+\includegraphics[viewport=50 50 250 200,clip,width=3cm,resetgstate=True]{example-image-a.jpg}
+
+\begin{tcolorbox}
+  \includegraphics[width=.4\linewidth]{example-image-a.png}
+  \includegraphics[width=.4\linewidth]{example-image-a.jpg}
+\end{tcolorbox}
+\end{document}

@@ -1,0 +1,10 @@
+%% test-pdfpages.tex
+%% =================
+%% pdfpages includes the pages with \includegraphics, so they are
+%% wrapped as well.
+\input{test-common}
+\usepackage{pdfpages}
+\begin{document}
+\includepdf[pages=-,fitpaper]{sample-pages.pdf}
+\includepdf[pages={1,2,1,2},nup=2x2,frame]{sample-pages.pdf}
+\end{document}

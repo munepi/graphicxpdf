@@ -1,0 +1,46 @@
+%% test-keys.tex
+%% =============
+%% The keys of \includegraphics: with graphicxpdf, the size, the place
+%% and the clipping of the included page have to be the same as
+%% without it.  sample-pages.pdf has two pages (200x90bp and 120x60bp)
+%% whose CropBox is smaller than the MediaBox; it sets its graphics
+%% state itself.  Each inclusion is in an \fbox (\fboxsep is 0pt).
+\input{test-common}
+\newcommand\T[2][]{\GFXPDFtest{#1}\fbox{\includegraphics[#1]{#2}}\par}
+\begin{document}
+\T{sample-pages.pdf}
+\T[width=6cm]{sample-pages.pdf}
+\T[height=1.5cm]{sample-pages.pdf}
+\T[width=6cm,height=1.5cm]{sample-pages.pdf}
+\T[width=6cm,height=1.5cm,keepaspectratio]{sample-pages.pdf}
+\T[scale=.6]{sample-pages.pdf}
+\T[page=2]{sample-pages.pdf}
+\T[pagebox=mediabox]{sample-pages.pdf}
+\T[page=2,pagebox=mediabox,scale=1.2]{sample-pages.pdf}
+\newpage
+\T[angle=30]{sample-pages.pdf}
+\T[angle=-45,origin=c,width=4cm]{sample-pages.pdf}
+\T[width=4cm,angle=90]{sample-pages.pdf}
+\T[scale=.5,angle=180,origin=c]{sample-pages.pdf}
+\newpage
+\T[trim=20 10 40 20]{sample-pages.pdf}
+\T[trim=20 10 40 20,clip]{sample-pages.pdf}
+\T[viewport=30 20 120 70]{sample-pages.pdf}
+\T[viewport=30 20 120 70,clip]{sample-pages.pdf}
+\T[viewport=30 20 120 70,clip,width=6cm]{sample-pages.pdf}
+\T[trim=20 10 40 20,clip,angle=30,scale=.8]{sample-pages.pdf}
+\T[pagebox=mediabox,viewport=0 0 100 45,clip]{sample-pages.pdf}
+\newpage
+\GFXPDFtest{in a line, with \string\scalebox, \string\rotatebox{} and \string\includegraphics*}
+Text \includegraphics[height=2ex]{sample-pages.pdf} text
+\scalebox{.5}{\includegraphics{sample-pages.pdf}} text
+\rotatebox{15}{\includegraphics[width=3cm]{sample-pages.pdf}} text
+\fbox{\includegraphics*[viewport=30 20 120 70]{sample-pages.pdf}} text.
+
+\GFXPDFtest{the same file many times}
+\includegraphics[width=2cm]{sample-pages.pdf}
+\includegraphics[width=2cm,page=2]{sample-pages.pdf}
+\includegraphics[width=2cm]{sample-pages.pdf}
+\includegraphics[width=2cm,page=2]{sample-pages.pdf}
+\includegraphics[width=2cm,pagebox=mediabox]{sample-pages.pdf}
+\end{document}
