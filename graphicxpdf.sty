@@ -59,6 +59,9 @@
 %%     pdfTeX, LuaTeX    the included page is put into one more form
 %%                       XObject that has the ExtGState dictionary in
 %%                       its own resources.
+%%   It also makes .ai and .AI (Adobe Illustrator, PDF compatible)
+%%   file extensions of the type pdf for pdftex and luatex, as they
+%%   are for dvipdfmx and xetex.
 %%
 %% Limitations
 %%   * Only the type pdf is wrapped: the output for bitmap images
@@ -76,8 +79,9 @@
 %%
 %% Internal macros of graphics/graphics-def that are redefined or
 %% wrapped
-%%   \Ginclude@pdf and, locally with resetgstate=full (pdftex,
-%%   luatex), \Ginclude@@pdftex.
+%%   \Ginclude@pdf, \Gin@rule@.ai and \Gin@rule@.AI (if they are
+%%   not defined) and, locally with resetgstate=full (pdftex, luatex),
+%%   \Ginclude@@pdftex.
 %%
 \NeedsTeXFormat{LaTeX2e}[2025-11-01]
 \ProvidesExplPackage{graphicxpdf}
@@ -159,7 +163,7 @@
   { \keys_set:nn { graphicxpdf } {#1} }
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%% 3. graphicx: its key and the driver
+%% 3. graphicx: its key, the extension .ai and the driver
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% (\Ginclude@pdf cannot be asked for: a driver such as dvips.def
 %% does not have it)
@@ -170,6 +174,16 @@
 %% \includegraphics are set in a group, so this is for one inclusion
 \define@key { Gin } { resetgstate } [ true ]
   { \keys_set:nn { graphicxpdf } { resetgstate = {#1} } }
+
+%% support the extension .ai
+%% dvipdfmx.def and xetex.def have these rules, as {pdf}{.xbb}{#1}:
+%% the bounding box is taken from the .xbb file or from extractbb.
+%% They are kept: with {pdf}{.ai}{#1}, dvipdfmx.def would look for a
+%% %%BoundingBox line in the .ai file itself.
+\cs_if_exist:cF { Gin@rule@.ai }
+  { \cs_set:cpn { Gin@rule@.ai } #1 { {pdf}{.ai}{#1} } }
+\cs_if_exist:cF { Gin@rule@.AI }
+  { \cs_set:cpn { Gin@rule@.AI } #1 { {pdf}{.AI}{#1} } }
 
 %% pdftex.def and luatex.def write to the PDF file themselves,
 %% dvipdfmx.def and xetex.def with the specials of (x)dvipdfmx
