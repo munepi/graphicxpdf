@@ -1,0 +1,376 @@
+%% graphicxpdf.tex -- documentation for the graphicxpdf package
+%%
+%% Copyright (c) 2026 Munehiro Yamamoto <munepixyz@gmail.com>
+%% License: LPPL 1.3c or later
+%%
+%% Build: python3 make-samples.py (writes sample-lines.pdf), then
+%%        pdflatex graphicxpdf.tex (twice)
+\documentclass{article}
+\usepackage[margin=28mm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{graphicxpdf}
+\usepackage{tcolorbox}
+\usepackage{booktabs}
+\usepackage[colorlinks, allcolors=blue!50!black]{hyperref}
+\newcommand*\gfxpdfversion{v0.1 (2026/12/08)}
+\newcommand*\cs[1]{\texttt{\char`\\#1}}
+\newcommand*\pkg[1]{\textsf{#1}}
+\newcommand*\key[1]{\texttt{#1}}
+\newcommand*\meta[1]{$\langle$\textit{#1}$\rangle$}
+%% \pdfref{<PDF Reference>}{<ISO 32000-1>}: where to look something up
+\newcommand*\pdfref[2]{\cite[#1]{pdfref}; \cite[#2]{iso32000}}
+\tcbset{colframe=black!60, colback=black!3, fonttitle=\bfseries}
+\emergencystretch=2em
+
+\title{The \pkg{graphicxpdf} package\\
+  \large Include PDF files with graphicx from the initial graphics state}
+\author{Munehiro Yamamoto\\
+  \url{https://github.com/munepi/graphicxpdf}}
+\date{\gfxpdfversion}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+
+The content stream of a PDF page is written for the initial graphics
+state:\footnote{The parameters of the graphics state and their initial
+  values at the beginning of a page: \pdfref{section 4.3, tables 4.2
+  and 4.3}{8.4.1, tables 52 and 53}.}
+an operator that would set a parameter to its initial value may be left
+out.  Adobe Illustrator, for one, does not write \texttt{1 w} for a
+line of 1\,bp, the initial line width.
+
+pdf\TeX, Lua\TeX, dvipdfmx and Xe\TeX{} (xdvipdfmx) make a form XObject
+of an included page and paint it with the operator \texttt{Do}.  A
+form XObject starts with the graphics state at the time of
+\texttt{Do},\footnote{For a form XObject, \texttt{Do} saves the
+  graphics state, applies the matrix and the bounding box of the form,
+  paints its content stream and restores the graphics state.  Apart
+  from that, the graphics state of the form is inherited from the one
+  in effect at the time of \texttt{Do}: \pdfref{section 4.9}{8.10.1}.}
+so what the surrounding material has set leaks into the included
+page.  \pkg{tcolorbox} sets the line width to
+0.3985\,bp for its frame; a PDF file that is included in the box and
+does not set the line width for a line of 1\,bp gets this line
+0.3985\,bp wide.
+
+The file \texttt{sample-lines.pdf} below has three lines, of 1\,bp, 0.5\,bp
+and 2\,bp from top to bottom, and no \texttt{w} for the first one.
+Both boxes include it with the same \cs{includegraphics}; the box on
+the left does so without the package (\key{resetgstate=false}).
+
+\medskip
+\noindent
+\begin{minipage}[t]{.48\linewidth}
+\begin{tcolorbox}[title=Without \pkg{graphicxpdf}]
+  \includegraphics[width=\linewidth,resetgstate=false]{sample-lines.pdf}
+\end{tcolorbox}
+\end{minipage}\hfill
+\begin{minipage}[t]{.48\linewidth}
+\begin{tcolorbox}[title=With \pkg{graphicxpdf}]
+  \includegraphics[width=\linewidth]{sample-lines.pdf}
+\end{tcolorbox}
+\end{minipage}
+\medskip
+
+This is not a matter of Illustrator, and not only of the line width:
+the line cap, join and dash, the colours and the text state (e.g. the
+outline of \texttt{1 Tr}) leak in the same way into any PDF file that
+relies on their initial values.  A line width of 0 that leaks (e.g.
+\texttt{line width=0pt} of Ti\emph{k}Z) turns the lines of such a file
+into hairlines, which are drawn as thin as the device can and may not
+be seen in print (see section~\ref{sec:limitations}).  Loaded after
+\pkg{graphicx}, the
+\pkg{graphicxpdf} package wraps the inclusion of PDF files, so that the
+output of each \cs{includegraphics} of a PDF file is
+\begin{quote}
+\texttt{q} \meta{the initial graphics state}
+\meta{the original output of the driver} \texttt{Q}
+\end{quote}
+Nothing else has to be changed in the document.  The size, the place
+and the clipping of the included page are the same as without the
+package, and the output for bitmap images (PNG, JPEG, \dots) is not
+changed.
+
+The package also makes \texttt{.ai} and \texttt{.AI} (Adobe
+Illustrator, PDF compatible) file extensions of PDF files for pdf\TeX{}
+and Lua\TeX, as they are for dvipdfmx and Xe\TeX.
+
+\paragraph{Supported drivers}
+\texttt{pdftex}, \texttt{luatex}, \texttt{dvipdfmx} and
+\texttt{xetex}: pdf\LaTeX, Lua\LaTeX, Xe\LaTeX, and p\LaTeX,
+up\LaTeX{} or \LaTeX{} with dvipdfmx.  The package requires
+\pkg{graphicx} and \TeX~Live 2025 (frozen: \LaTeX{} 2025-11-01) or
+\TeX~Live 2026 and later.
+
+\section{Usage}
+
+Load the package after \pkg{graphicx}:
+
+\begin{verbatim}
+\usepackage{graphicx}
+\usepackage{graphicxpdf}
+\begin{document}
+\includegraphics{example.pdf}
+\includegraphics{example.ai}
+\end{document}
+\end{verbatim}
+
+\noindent
+The key \key{resetgstate} chooses what is set back for the included
+page.
+
+\begin{description}
+\item[\key{resetgstate=true}] (default; \key{resetgstate} alone is the
+  same) The parameters of the graphics state that have operators are
+  set to their initial values:
+
+  \smallskip
+  \begin{tabular}{@{}lll@{}}
+  \toprule
+  Parameters & Operators & \cite{pdfref} \\
+  \midrule
+  line width, cap, join, miter limit, dash &
+    \texttt{1 w 0 J 0 j 10 M [] 0 d} & 4.3.2, 4.3.3 \\
+  colours (DeviceGray, black) & \texttt{0 g 0 G} & 4.5.7 \\
+  text state but the font &
+    \texttt{0 Tc 0 Tw 100 Tz 0 TL 0 Tr 0 Ts} & 5.2 \\
+  rendering intent, flatness &
+    \texttt{/RelativeColorimetric ri 1 i} & 4.5.4, 6.5.1 \\
+  \bottomrule
+  \end{tabular}
+
+  \smallskip
+  The last column gives the sections of the PDF
+  Reference~\cite{pdfref} that describe the parameters and their
+  operators.\footnote{In ISO 32000-1~\cite{iso32000}: 8.4.3 and 8.4.4
+    (line parameters), 8.6.8 (colour operators), 9.3 (text state),
+    8.6.5.8 (rendering intents) and 10.6.2 (flatness tolerance).}
+  The initial values are the ones of its tables 4.2, 4.3 and 5.2.
+\item[\key{resetgstate=full}] In addition, the parameters that can
+  only be set with an ExtGState dictionary are set to their initial
+  values: opacity (\texttt{/CA 1 /ca 1}), blend mode
+  (\texttt{/BM /Normal}), soft mask (\texttt{/SMask /None}), overprint
+  (\texttt{/OP false /op false /OPM 0}), stroke adjustment
+  (\texttt{/SA false}) and alpha source (\texttt{/AIS false}).%
+  \footnote{The entries of an ExtGState dictionary:
+    \pdfref{section 4.3.4, table 4.8}{8.4.5, table 58}.  The
+    parameters themselves are described in sections 7.5.2 (blend
+    mode), 7.5.3 (opacity, alpha source), 7.5.4 (soft mask), 4.5.6
+    (overprint) and 6.5.4 (stroke adjustment) of \cite{pdfref}.}
+\item[\key{resetgstate=false}] Nothing is done: the output of the
+  driver is as it is without the package.
+\end{description}
+
+\noindent
+The key can be given in three places: as an option of the package,
+with \cs{graphicxpdfsetup} for the inclusions that follow (in the
+current group), and as a key of \cs{includegraphics} for one inclusion.
+
+\begin{verbatim}
+\usepackage[resetgstate=full]{graphicxpdf}
+\graphicxpdfsetup{resetgstate=true}
+\includegraphics[resetgstate=false]{example.pdf}
+\end{verbatim}
+
+\noindent
+\key{full} is not the default.  An opacity that is set around
+\cs{includegraphics} on purpose, as in
+\begin{verbatim}
+{\transparent{0.5}\includegraphics{example.pdf}}
+\end{verbatim}
+would no longer apply to a PDF file, while it still applies to a
+bitmap image.  (The drivers \texttt{pdftex}, \texttt{luatex} and
+\texttt{dvipdfmx} of \pkg{graphics-def} mark an included PDF page as a
+transparency group, so that such an opacity applies to the page as a
+whole.\footnote{Inside a transparency group, the blend mode, the
+  opacity and the soft mask start with their initial values, and the
+  result of the group is painted with the ones of its surroundings:
+  \pdfref{section 7.5.5}{11.6.6}.})  Use \key{full} where an opacity, a blend mode or an overprint
+mode of the surrounding material must not reach the included file.
+
+\paragraph{The driver}
+The driver is the one of \pkg{graphicx}.  The package also takes the
+options \key{pdftex}, \key{luatex}, \key{dvipdfmx} and \key{xetex};
+they are only looked at if the driver file of \pkg{graphicx} is not
+one of these four.
+
+\section{How it works}
+
+The package wraps \cs{Ginclude@pdf}, the macro of the graphics driver
+that includes a file of the type \texttt{pdf}.  \cs{Gin@setfile} of
+\pkg{graphics} calls it in an \cs{hbox} and sets the size of that box
+afterwards, so the wrapping cannot change the size or the reference
+point of the graphic.  The macros for bitmap images
+(\cs{Ginclude@png}, \cs{Ginclude@jpg}, \cs{Ginclude@bmp}) are other
+macros and are not touched.  \texttt{q} and \texttt{Q}, which save
+and restore the graphics state,\footnote{The graphics state stack:
+  \pdfref{section 4.3.1}{8.4.2}.}
+are always in the same \cs{hbox}: they cannot get apart at a line or
+page break.
+
+\begin{description}
+\item[dvipdfmx, Xe\TeX]
+  The special \texttt{pdf:code q} \meta{operators} is put in front
+  of the inclusion and the special \texttt{pdf:code Q} after it.  With
+  \key{resetgstate=full}, the specials \texttt{pdf:bxgstate} with the
+  ExtGState dictionary and \texttt{pdf:exgstate} are put around the
+  inclusion as well: (x)dvipdfmx writes \texttt{/DPX\_GS}\meta{n}
+  \texttt{gs} and puts the dictionary into the resources of the page
+  (or of the form XObject that is being written) on its own.
+\item[pdf\TeX, Lua\TeX]
+  These engines move the origin with \texttt{cm} operators that add
+  up, and keep track of it.  A \texttt{Q} that undoes such a move
+  would leave them with a wrong origin, and what follows on the page
+  would be misplaced.  So \texttt{q} and \texttt{Q} are written by
+  \cs{pdfsave} and \cs{pdfrestore} at the same place, with the
+  included page to the right of that place, as \cs{scalebox} and
+  \cs{rotatebox} of the driver do.  The operators follow \texttt{q}
+  with \cs{pdfliteral}\texttt{ page}.
+
+  With \key{resetgstate=full}, the included page itself (at its
+  natural size, before it is scaled, shifted and clipped) is put into
+  one more form XObject, which has the ExtGState dictionary in its own
+  resources and starts with \texttt{/GfxPdfGS gs}.  There is one such
+  form for each included page, however often it is used.
+\end{description}
+
+\noindent
+The resources of the pages are not touched by the package, so it does
+not get in the way of the packages that manage them (\pkg{pgf},
+\pkg{transparent}, the PDF management of \LaTeX).
+
+\pkg{pdfpages} includes the pages with \cs{includegraphics}, so they
+are wrapped as well.  With tagged PDF
+(\verb|\DocumentMetadata{tagging=on}|), the marked content is put
+around the box of the graphic: \texttt{q} \dots{} \texttt{Q} is inside
+\texttt{BDC} \dots{} \texttt{EMC}.
+
+\section{Errors}
+
+\begin{description}
+\item[\texttt{Please load 'graphicxpdf' package after loading
+  'graphicx' package.}]
+  \pkg{graphicx} is not loaded yet.
+\item[\texttt{The graphics driver '\meta{file}' is not supported.}]
+  The driver file of \pkg{graphicx} is not \texttt{pdftex.def},
+  \texttt{luatex.def}, \texttt{dvipdfmx.def} or \texttt{xetex.def}
+  (e.g. \texttt{dvips.def}, which \LaTeX{} takes in DVI mode if no
+  driver is given: give \key{dvipdfmx} as an option of the class).
+  The inclusion of PDF files is left as it is.  If the driver file
+  works like one of the four, give the name of that one as an option
+  of \pkg{graphicxpdf}.
+\item[\texttt{Unknown value '\meta{value}' for the key 'resetgstate'.}]
+  The values are \key{false}, \key{true} and \key{full}.
+\end{description}
+
+\section{Limitations}
+\label{sec:limitations}
+
+\begin{itemize}
+\item Only files of the type \texttt{pdf} are wrapped.  MetaPost
+  files (\cs{Ginclude@mps} of pdf\TeX{} and Lua\TeX, which are written
+  into the content stream of the page, so they have the same problem)
+  and EPS files are not handled.
+\item The current transformation matrix and the clipping path are
+  inherited, as they have to be.  The font and its size have no
+  initial value: a content stream has to set them with \texttt{Tf}
+  before it shows text~\cite[section 5.2]{pdfref}.
+\item A line of the width 0 inside the included file (\texttt{0 w}) is
+  still drawn as the thinnest line of the device: this cannot be
+  changed from outside the file.  The PDF Reference says about such a
+  hairline~\cite[section 4.3.2, ``Line Width'', p.~215]{pdfref}:
+  \begin{quote}\small
+    A line width of 0 denotes the thinnest line that can be rendered
+    at device resolution: 1 device pixel wide.  However, some devices
+    cannot reproduce 1-pixel lines, and on high-resolution devices,
+    they are nearly invisible.  Since the results of rendering such
+    zero-width lines are device-dependent, their use is not
+    recommended.
+  \end{quote}
+  What the package does prevent is a line width of 0 that is set
+  \emph{around} \cs{includegraphics} from reaching the included file.
+\item A PDF file that relies on what leaks in, e.g. one without any
+  colour operator that is to take the colour of the text around it,
+  needs \key{resetgstate=false}.
+\end{itemize}
+
+\section{Tests}
+
+\texttt{make test} compiles every test with pdf\LaTeX, Lua\LaTeX,
+Xe\LaTeX, up\LaTeX{} and \LaTeX{} (with dvipdfmx), and checks the PDF
+files with \texttt{test-check.py}.  It needs \texttt{python3},
+\texttt{qpdf} and \texttt{pdftoppm}.
+\texttt{make test TEXBIN=}\meta{directory of the binaries} runs the
+tests with another \TeX~Live than the one in \texttt{PATH}.  The PDF
+files that are included are written by \texttt{make-samples.py}.
+
+A test file is compiled as it is, without the package, and as the
+reference: nothing is set around \cs{includegraphics}, or the included
+file sets its graphics state itself.  The pages are rendered with
+\texttt{pdftoppm} and compared.
+
+\begin{description}
+\item[\texttt{test-basic}, \texttt{test-leak}, \texttt{test-ai}]
+  \texttt{sample-lines.pdf} in a \pkg{tcolorbox}; line width, cap, join,
+  miter limit, dash, colours and text state set in front of
+  \cs{includegraphics}; the extension \texttt{.ai}.  With the package
+  the pages look like the reference, and without it they do not.  The
+  content streams have the expected number of \texttt{q}
+  \meta{operators} \dots{} \texttt{Do} \dots{} \texttt{Q}.
+\item[\texttt{test-opacity}]
+  An opacity and a blend mode set around \cs{includegraphics} with
+  Ti\emph{k}Z: with \key{resetgstate=full} the pages look like the
+  reference, with \key{resetgstate=true} as without the package.
+\item[\texttt{test-keys}, \texttt{test-pdfpages}]
+  The keys of \cs{includegraphics} (\key{width}, \key{height},
+  \key{scale}, \key{angle}, \key{trim}, \key{viewport}, \key{clip},
+  \key{page}, \key{pagebox}, \dots) and \pkg{pdfpages}: the pages
+  look the same with the package (\key{true} and \key{full}) as
+  without it.
+\item[\texttt{test-image}, \texttt{test-false}]
+  PNG and JPEG images, and \key{resetgstate=false}: the content
+  streams of the pages are the same as without the package.
+\item[\texttt{test-tagging}]
+  (pdf\LaTeX{} and Lua\LaTeX, \TeX~Live 2026 or later) Tagged PDF:
+  each \texttt{q} \dots{} \texttt{Q} is inside \texttt{BDC} \dots{}
+  \texttt{EMC}.
+\item[\texttt{test-errors}]
+  The error messages.
+\end{description}
+
+\section{History}
+
+\begin{description}
+\item[v0.1 (2026/12/08)] First version.
+\end{description}
+
+\section{License}
+
+This package is licensed under the conditions of the \LaTeX{} Project
+Public License, either version 1.3c of this license or (at your
+option) any later version.  The latest version of this license is in
+\url{https://www.latex-project.org/lppl.txt}.
+
+\medskip
+\noindent
+Copyright \copyright{} 2026 Munehiro Yamamoto
+
+\begin{thebibliography}{9}
+\raggedright
+\bibitem{pdfref}
+  Adobe Systems Incorporated.
+  \emph{PDF Reference, sixth edition: Adobe Portable Document Format
+  version 1.7}.  October 2006.\\
+  {\small\url{https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/pdfreference1.7old.pdf}}
+\bibitem{iso32000}
+  ISO 32000-1:2008.
+  \emph{Document management -- Portable document format -- Part 1:
+  PDF 1.7}.  The copy that Adobe provides under an agreement with
+  ISO (PDF 32000-1:2008):\\
+  {\small\url{https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf}}
+\end{thebibliography}
+
+\end{document}
