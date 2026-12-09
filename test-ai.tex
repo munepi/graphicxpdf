@@ -1,0 +1,16 @@
+%% test-ai.tex
+%% ===========
+%% The extension .ai (Adobe Illustrator, PDF compatible):
+%% sample-lines.ai is a copy of sample-lines.pdf.  With \GFXPDFref,
+%% sample-lines-ref.pdf is taken (the drivers pdftex and luatex do not
+%% know .ai without the package).
+\input{test-common}
+\usepackage{tcolorbox}
+\begin{document}
+\includegraphics[width=5cm]{\GFXPDFfile{sample-lines.ai}{sample-lines-ref.pdf}}
+
+\begin{tcolorbox}
+  \includegraphics[width=\linewidth]%
+    {\GFXPDFfile{sample-lines.ai}{sample-lines-ref.pdf}}
+\end{tcolorbox}
+\end{document}

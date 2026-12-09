@@ -1,0 +1,28 @@
+%% test-errors.tex
+%% ===============
+%% The error messages of graphicxpdf.  \CASE is
+%%   nographicx  the package is loaded before graphicx
+%%   driver      a driver that is not supported (dvips, with latex)
+%%   value       an unknown value of resetgstate
+\documentclass{article}
+\def\TMP{nographicx}
+\ifx\CASE\TMP
+  \usepackage{graphicxpdf}
+\fi
+\def\TMP{driver}
+\ifx\CASE\TMP
+  \usepackage[dvips]{graphicx}
+  \usepackage{graphicxpdf}
+\fi
+\def\TMP{value}
+\ifx\CASE\TMP
+  \usepackage{graphicx}
+  \usepackage{graphicxpdf}
+\fi
+\begin{document}
+\def\TMP{value}
+\ifx\CASE\TMP
+  \includegraphics[resetgstate=maybe]{sample-lines.pdf}
+\fi
+Text.
+\end{document}

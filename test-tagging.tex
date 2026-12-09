@@ -1,0 +1,22 @@
+%% test-tagging.tex
+%% ================
+%% Tagged PDF (\DocumentMetadata{tagging=on}): the tagging code of
+%% latex-lab redefines \Gin@setfile and puts the marked content
+%% around the box of the graphic, so q ... Q of graphicxpdf has to be
+%% inside BDC ... EMC.
+\DocumentMetadata{tagging=on,lang=en}
+\input{test-common}
+\usepackage{tcolorbox}
+\title{graphicxpdf with tagging}
+\begin{document}
+Text.
+
+\includegraphics[width=5cm,alt={Three lines}]{sample-lines.pdf}
+
+\begin{tcolorbox}
+  \includegraphics[width=\linewidth,alt={Three lines in a box}]%
+    {sample-lines.pdf}
+\end{tcolorbox}
+
+\includegraphics[width=5cm,artifact,resetgstate=full]{sample-lines.pdf}
+\end{document}
