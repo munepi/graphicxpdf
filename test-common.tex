@@ -1,0 +1,61 @@
+%% test-common.tex
+%% ===============
+%% The preamble shared by the test files of graphicxpdf; \input this
+%% file first.  It loads the class article, graphicx and graphicxpdf.
+%%
+%% Macros that can be defined before a test file is read ("make test"
+%% does so on the command line):
+%%   \CLSOPT      the options of the class (dvipdfmx for latex, platex
+%%                and uplatex)
+%%   \GFXPDFopt   the options of graphicxpdf
+%%   \GFXPDFoff   graphicxpdf is not loaded: the document as it is
+%%                without the package.  The key resetgstate and
+%%                \graphicxpdfsetup are defined to do nothing.
+%%   \GFXPDFref   the reference: the document that the one with
+%%                graphicxpdf has to look like.  \GFXPDFleak does
+%%                nothing and \GFXPDFfile takes the file whose content
+%%                stream sets the graphics state itself.
+%%
+%% \GFXPDFleak{<operators>}
+%%   <operators> in the content stream of the page, not inside q ... Q:
+%%   they change the graphics state up to the end of the page.
+%% \GFXPDFfile{<name>}{<reference>}
+%%   The file name <name>, or <reference> with \GFXPDFref.
+%% \GFXPDFtest{<text>}
+%%   A line with <text> in a small font and a line break after it.
+%%
+%% The pages have no header or footer: with \GFXPDFleak, the page
+%% number would be drawn with the changed graphics state as well.
+\ifdefined\CLSOPT\else\def\CLSOPT{}\fi
+\ifdefined\GFXPDFopt\else\def\GFXPDFopt{}\fi
+\expandafter\documentclass\expandafter[\CLSOPT]{article}
+\usepackage{iftex}
+\usepackage{graphicx}
+\ifdefined\GFXPDFoff
+  \makeatletter
+  \define@key{Gin}{resetgstate}[true]{}
+  \makeatother
+  \newcommand\graphicxpdfsetup[1]{}
+\else
+  \expandafter\usepackage\expandafter[\GFXPDFopt]{graphicxpdf}
+\fi
+\ifdefined\GFXPDFref
+  \newcommand\GFXPDFleak[1]{}
+  \newcommand\GFXPDFfile[2]{#2}
+\else
+  \ifpdf
+    \ifluatex
+      \newcommand\GFXPDFleak[1]{\pdfextension literal page{#1}}
+    \else
+      \newcommand\GFXPDFleak[1]{\pdfliteral page{#1}}
+    \fi
+  \else
+    \newcommand\GFXPDFleak[1]{\special{pdf:code #1}}
+  \fi
+  \newcommand\GFXPDFfile[2]{#1}
+\fi
+\newcommand\GFXPDFtest[1]{{\footnotesize\ttfamily #1}\par\nobreak\smallskip}
+\pagestyle{empty}
+\setlength\parindent{0pt}
+\setlength\parskip{\medskipamount}
+\setlength\fboxsep{0pt}
