@@ -26,6 +26,7 @@ The package also makes `.ai` and `.AI` (Adobe Illustrator, PDF compatible) file 
 | `graphicxpdf.tex` / `.pdf` | Documentation |
 | `make-samples.py` | Writes the PDF files of the tests and of the documentation |
 | `test-*.tex`, `test-check.py` | Test suite (see below) |
+| `gallery.tex` | The pages of two of the tests side by side, one row for each parameter of the graphics state (`make gallery`, see below) |
 | `aiinclude.tex` | A naive example without the package: `\includegraphicsAI` puts `q`, the line parameters and `Q` around `\includegraphics` (needs `sample-lines.pdf` of `make-samples.py`) |
 
 ## Requirements
@@ -56,7 +57,7 @@ The key `resetgstate` chooses what is set back for the included page:
 | Value | What is set to its initial value |
 |---|---|
 | `true` (default) | The parameters that have operators: line width, cap, join, miter limit and dash (`1 w 0 J 0 j 10 M [] 0 d`), the colours (`0 g 0 G`), the text state but the font (`0 Tc 0 Tw 100 Tz 0 TL 0 Tr 0 Ts`), rendering intent and flatness (`/RelativeColorimetric ri 1 i`) |
-| `full` | In addition, the parameters that can only be set with an ExtGState dictionary: opacity (`/CA 1 /ca 1`), blend mode (`/BM /Normal`), soft mask (`/SMask /None`), overprint (`/OP false /op false /OPM 0`), stroke adjustment (`/SA false`) and alpha source (`/AIS false`) |
+| `full` | In addition, the parameters that can only be set with an ExtGState dictionary: opacity (`/CA 1 /ca 1`), blend mode (`/BM /Normal`), soft mask (`/SMask /None`), overprint (`/OP false /op false /OPM 0`), stroke adjustment (`/SA false`), alpha source (`/AIS false`) and text knockout (`/TK true`) |
 | `false` | Nothing: the output of the driver as it is without the package |
 
 It can be given as an option of the package, with `\graphicxpdfsetup` for what follows, and as a key of `\includegraphics` for one inclusion:
@@ -69,7 +70,9 @@ It can be given as an option of the package, with `\graphicxpdfsetup` for what f
 
 `full` is not the default: an opacity that is set around `\includegraphics` on purpose, as in `{\transparent{0.5}\includegraphics{example.pdf}}`, would no longer apply to a PDF file, while it still applies to a bitmap image.
 
-`full` is provisional in this version. It is implemented for all four drivers, but of its parameters only the opacity of fills and the blend mode are covered by the tests that compare the rendered pages; for the others, only the output is checked. Its tests, and possibly the way it is done, are the subject of the next versions.
+`full` is provisional in this version. It is implemented for all four drivers, and the way it is done may change. Of its parameters, the tests that compare the rendered pages cover the nonstroking alpha, the blend mode, the soft mask, overprint and text knockout, and the stroking alpha with XeTeX (it does not apply to a transparency group, which is what the other drivers make of an included page); for stroke adjustment and the alpha source, only the output is checked (see "Testing").
+
+One difference is known: Ghostscript strokes with stroke adjustment unless `/SA false` is set, although the initial value is `false` (PDF Reference, table 4.2). With `full`, thin lines of an included file that does not set `/SA` itself are therefore rendered without stroke adjustment there.
 
 The driver is the one of graphicx. The package also takes the options `pdftex`, `luatex`, `dvipdfmx` and `xetex`; they are only looked at if the driver file of graphicx is not one of these four.
 
@@ -91,13 +94,15 @@ The resources of the pages are not touched by the package, so it does not get in
 
 ## Testing
 
-`make test` compiles every test with pdfLaTeX, LuaLaTeX, XeLaTeX, upLaTeX and LaTeX (+ dvipdfmx), and checks the PDF files with `test-check.py`. It needs `python3`, `qpdf` and `pdftoppm`. `make test TEXBIN=<directory of the binaries>` runs the tests with another TeX Live than the one in `PATH`, `make test ENGINES="pdflatex lualatex"` with some of the engines.
+`make test` compiles every test with pdfLaTeX, LuaLaTeX, XeLaTeX, upLaTeX and LaTeX (+ dvipdfmx), and checks the PDF files with `test-check.py`. It needs `python3`, `qpdf` and `pdftoppm`; Ghostscript (`gs`) is used if it is there. `make test TEXBIN=<directory of the binaries>` runs the tests with another TeX Live than the one in `PATH`, `make test ENGINES="pdflatex lualatex"` with some of the engines.
 
 A test file is compiled as it is, without the package (`\GFXPDFoff`) and as the reference (`\GFXPDFref`: nothing is set around `\includegraphics`, or the included file sets its graphics state itself); see `test-common.tex`. The checks are:
 
 * `wrapped`: the content streams of the pages have the expected number of `q <the initial graphics state> ... Do ... Q`, where `Q` is the one that belongs to `q`.
 * `same`, `differ`: the pages of two PDF files look the same, or do not (rendered with `pdftoppm`).
 * `content`: the content streams of the pages of two PDF files are the same.
+* `cases`: for the tests with one parameter on each page (`test-params.tex`, `test-extgstate.tex`; see `test-cases.tex`), page by page: with the package the page looks like the reference, and without it the page does not, in the renderer that shows the change. The check writes which parameters it has seen in which renderer, and which it has not.
+* `extgstate`: the ExtGState dictionary of `resetgstate=full` has the entries that it is meant to have.
 * No error, no warning of graphicxpdf and no warning of (x)dvipdfmx in any test.
 
 | Test | Engines | What it covers |
@@ -106,6 +111,8 @@ A test file is compiled as it is, without the package (`\GFXPDFoff`) and as the 
 | `test-leak.tex` | all | line width, cap, join, miter limit, dash, colours and text state set in front of `\includegraphics`, also in a tcolorbox and with `angle` and `scale`: as `test-basic.tex` |
 | `test-ai.tex` | all | the extension `.ai` |
 | `test-opacity.tex` | all | an opacity and a blend mode set around `\includegraphics` with TikZ: with `resetgstate=full` the pages look like the reference; with `resetgstate=true` they look as without the package |
+| `test-params.tex` | all | the 15 parameters that have operators, one on each page |
+| `test-extgstate.tex` | all | the 10 parameters of the ExtGState dictionary of `resetgstate=full`, one on each page: with `full` the page looks like the reference; with `true` it looks as without the package |
 | `test-keys.tex` | all | `width`, `height`, `keepaspectratio`, `scale`, `angle`, `origin`, `trim`, `viewport`, `clip`, `page`, `pagebox`, `\includegraphics*`, `\scalebox`, `\rotatebox`: the pages look the same with the package (`true` and `full`) as without it |
 | `test-pdfpages.tex` | all | pdfpages: the pages are wrapped and look the same as without the package |
 | `test-image.tex` | all | PNG and JPEG: the content streams of the pages are the same as without the package |
@@ -113,7 +120,22 @@ A test file is compiled as it is, without the package (`\GFXPDFoff`) and as the 
 | `test-tagging.tex` | pdflatex, lualatex | `\DocumentMetadata{tagging=on}` (only with TeX Live 2026 or later): each `q ... Q` is inside `BDC ... EMC` |
 | `test-errors.tex` | pdflatex, latex | the error messages (loaded before graphicx; the driver `dvips`; an unknown value of `resetgstate`) |
 
-`test-common.tex` holds the preamble shared by the tests.
+`test-common.tex` holds the preamble shared by the tests, `test-cases.tex` the one of `test-params.tex` and `test-extgstate.tex`.
+
+A renderer does not show every change of the graphics state. This is what `test-params.tex` and `test-extgstate.tex` see (poppler 26.12, Ghostscript 10.08):
+
+| Parameters | The change shows in |
+|---|---|
+| `w` `J` `j` `M` `d`, `g` `G`, `Tc` `Tw` `Tz` `TL` `Tr` `Ts` | `pdftoppm` |
+| `/ca`, `/BM`, `/SMask` | `pdftoppm` |
+| `/CA` | `pdftoppm`, with XeTeX only: the stroking alpha that is set around a transparency group does not apply to the group, and `pdftex.def`, `luatex.def` and `dvipdfmx.def` include a page as such a group |
+| `/OP`, `/op`, `/OPM` | `pdftoppm -overprint`, or `gs -dOverprint=/simulate` if `pdftoppm` does not have the option |
+| `/TK` | Ghostscript (not checked without `gs`) |
+| `ri`, `i`, `/SA`, `/AIS` | no renderer that the tests can rely on: only the output is checked (`ri`, `i` and `/SA true` show in neither; `/AIS true` shows in `pdftoppm` where the included page is a transparency group, but not in Ghostscript) |
+
+### Looking at the pages
+
+`make gallery` compiles `test-params.tex` and `test-extgstate.tex` and writes `gallery-<engine>.pdf` for each engine: one row for each parameter, with the page without the package, with it (`resetgstate=true`, and `full` for the ExtGState dictionary) and the reference side by side. The pages are the PDF files that `make test` compares, included as they are, so the file shows how a viewer renders them: for overprint, turn on the overprint preview of the viewer.
 
 ## References
 

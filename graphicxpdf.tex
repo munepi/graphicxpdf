@@ -156,12 +156,17 @@ page.
   values: opacity (\texttt{/CA 1 /ca 1}), blend mode
   (\texttt{/BM /Normal}), soft mask (\texttt{/SMask /None}), overprint
   (\texttt{/OP false /op false /OPM 0}), stroke adjustment
-  (\texttt{/SA false}) and alpha source (\texttt{/AIS false}).%
+  (\texttt{/SA false}), alpha source (\texttt{/AIS false}) and text
+  knockout (\texttt{/TK true}).%
   \footnote{The entries of an ExtGState dictionary:
     \pdfref{section 4.3.4, table 4.8}{8.4.5, table 58}.  The
     parameters themselves are described in sections 7.5.2 (blend
     mode), 7.5.3 (opacity, alpha source), 7.5.4 (soft mask), 4.5.6
-    (overprint) and 6.5.4 (stroke adjustment) of \cite{pdfref}.}
+    (overprint), 6.5.4 (stroke adjustment) and 5.2.7 (text knockout)
+    of \cite{pdfref}.  The parameters whose initial value is
+    ``installation-dependent'' (black generation, undercolor removal,
+    transfer function, halftone and smoothness: table 4.3) are not
+    set.}
 \item[\key{resetgstate=false}] Nothing is done: the output of the
   driver is as it is without the package.
 \end{description}
@@ -195,10 +200,19 @@ a blend mode or an overprint mode of the surrounding material must not
 reach the included file.
 
 \key{full} is provisional in this version.  It is implemented for all
-four drivers, but of its parameters only the opacity of fills and the
-blend mode are covered by the tests that compare the rendered pages;
-for the others, only the output is checked.  Its tests, and possibly
-the way it is done, are the subject of the next versions.
+four drivers, and the way it is done may change.  Of its parameters,
+the tests that compare the rendered pages cover the nonstroking alpha,
+the blend mode, the soft mask, overprint and text knockout, and the
+stroking alpha with Xe\TeX{} (it does not apply to a transparency
+group, which is what the other drivers make of an included page); for
+stroke adjustment and the alpha source, only the output is checked
+(section~\ref{sec:tests}).
+
+One difference is known: Ghostscript strokes with stroke adjustment
+unless \texttt{/SA false} is set, although the initial value is
+\texttt{false} (\pdfref{table 4.2}{table 52}).  With \key{full}, thin
+lines of an included file that does not set \texttt{/SA} itself are
+therefore rendered without stroke adjustment there.
 
 \paragraph{The driver}
 The driver is the one of \pkg{graphicx}.  The package also takes the
@@ -307,11 +321,13 @@ around the box of the graphic: \texttt{q} \dots{} \texttt{Q} is inside
 \end{itemize}
 
 \section{Tests}
+\label{sec:tests}
 
 \texttt{make test} compiles every test with pdf\LaTeX, Lua\LaTeX,
 Xe\LaTeX, up\LaTeX{} and \LaTeX{} (with dvipdfmx), and checks the PDF
 files with \texttt{test-check.py}.  It needs \texttt{python3},
-\texttt{qpdf} and \texttt{pdftoppm}.
+\texttt{qpdf} and \texttt{pdftoppm}; Ghostscript (\texttt{gs}) is used
+if it is there.
 \texttt{make test TEXBIN=}\meta{directory of the binaries} runs the
 tests with another \TeX~Live than the one in \texttt{PATH}.  The PDF
 files that are included are written by \texttt{make-samples.py}.
@@ -333,6 +349,13 @@ file sets its graphics state itself.  The pages are rendered with
   An opacity and a blend mode set around \cs{includegraphics} with
   Ti\emph{k}Z: with \key{resetgstate=full} the pages look like the
   reference, with \key{resetgstate=true} as without the package.
+\item[\texttt{test-params}, \texttt{test-extgstate}]
+  One parameter of the graphics state on each page: the 15 that have
+  operators, and the 10 of the ExtGState dictionary of
+  \key{resetgstate=full}.  Page by page, the page looks like the
+  reference with the package, and without it the page does not, in
+  the renderer that shows the change (table~\ref{tab:shown}).  The
+  entries of the ExtGState dictionary are checked as well.
 \item[\texttt{test-keys}, \texttt{test-pdfpages}]
   The keys of \cs{includegraphics} (\key{width}, \key{height},
   \key{scale}, \key{angle}, \key{trim}, \key{viewport}, \key{clip},
@@ -349,6 +372,42 @@ file sets its graphics state itself.  The pages are rendered with
 \item[\texttt{test-errors}]
   The error messages.
 \end{description}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lp{.6\linewidth}@{}}
+\toprule
+Parameters & The change shows in \\
+\midrule
+\texttt{w J j M d}, \texttt{g G}, \texttt{Tc Tw Tz TL Tr Ts} &
+  \texttt{pdftoppm} \\
+\texttt{/ca}, \texttt{/BM}, \texttt{/SMask} & \texttt{pdftoppm} \\
+\texttt{/CA} & \texttt{pdftoppm}, with Xe\TeX{} only: the stroking
+  alpha that is set around a transparency group does not apply to the
+  group \\
+\texttt{/OP}, \texttt{/op}, \texttt{/OPM} &
+  \texttt{pdftoppm -overprint}, or
+  \texttt{gs -dOverprint=/simulate} \\
+\texttt{/TK} & Ghostscript \\
+\texttt{ri}, \texttt{i}, \texttt{/SA}, \texttt{/AIS} &
+  no renderer that the tests can rely on: only the output is
+  checked \\
+\bottomrule
+\end{tabular}
+\caption{What a renderer shows of a change of the graphics state
+  (poppler 26.12, Ghostscript 10.08)}
+\label{tab:shown}
+\end{table}
+
+\texttt{make gallery} compiles \texttt{test-params} and
+\texttt{test-extgstate} and writes
+\texttt{gallery-}\meta{engine}\texttt{.pdf} for each engine: one row
+for each parameter, with the page without the package, with it and the
+reference side by side.  The pages are the PDF files that
+\texttt{make test} compares, included as they are, so the file shows
+how a viewer renders them; for overprint, turn on the overprint
+preview of the viewer.
 
 \section{History}
 
