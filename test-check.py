@@ -20,22 +20,39 @@
 #       The pages of the two files do not look the same.
 #   content <a.pdf> <b.pdf>
 #       The content streams of the pages of the two files are the same.
+#   cases <a.cases> <ref.pdf> <off.pdf> <on.pdf> [<as-off.pdf>]
+#       The files have one page for each line of <a.cases> (see
+#       test-cases.tex), and for each page:
+#        * <on.pdf> (with graphicxpdf) looks like <ref.pdf> (the
+#          reference);
+#        * <off.pdf> (without graphicxpdf) does not look like
+#          <ref.pdf> in the renderer that the line names, so the
+#          change of the graphics state shows there, and <on.pdf>
+#          looks like <ref.pdf> in that renderer as well;
+#        * <as-off.pdf> looks like <off.pdf>.
+#       The renderers are pdftoppm ("poppler"), pdftoppm -overprint or
+#       gs -dOverprint=/simulate ("overprint") and gs ("gs").  What a
+#       missing renderer would show is not checked; this is written.
 #
 # The exit status is 0 if the check passes; otherwise the reason is
-# written and the exit status is 1.  qpdf and pdftoppm are needed.
+# written and the exit status is 1.  qpdf and pdftoppm are needed;
+# Ghostscript (gs) is used if it is there.
 import glob
 import os
 import re
+import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 
 OPERATORS = (
     "1 w 0 J 0 j 10 M [] 0 d 0 g 0 G "
     "0 Tc 0 Tw 100 Tz 0 TL 0 Tr 0 Ts /RelativeColorimetric ri 1 i"
 ).split()
 
-# pdftoppm: resolution, the difference of a sample (0..255) that is
+# Rendering: resolution, the difference of a sample (0..255) that is
 # taken for a difference of the pages, and the number of such samples
 # that two pages need to be different
 DPI = 144
@@ -132,31 +149,102 @@ def check_wrapped(count, name, full=False, tagged=False):
     return total
 
 
-def render(name, tmp, prefix):
-    """The pages of the file as PPM data (pdftoppm)."""
+def command(mode):
+    """The command of a renderer (without the file names), or None.
+
+    poppler: pdftoppm.  overprint: overprint is simulated.  gs:
+    Ghostscript.
+    """
+    gs = [
+        "gs", "-q", "-dBATCH", "-dNOPAUSE", "-dSAFER", "-sDEVICE=ppmraw",
+        "-r%d" % DPI, "-dGraphicsAlphaBits=4", "-dTextAlphaBits=4",
+    ]  # fmt: skip
+    if mode == "poppler":
+        return ["pdftoppm", "-r", str(DPI)]
+    if mode == "overprint":
+        r = subprocess.run(
+            ["pdftoppm", "-h"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+        )
+        if b"-overprint" in r.stdout:
+            # pdftoppm -overprint does not write PPM files
+            return ["pdftoppm", "-overprint", "-png", "-r", str(DPI)]
+        if shutil.which("gs"):
+            return gs + ["-dOverprint=/simulate"]
+    if mode == "gs" and shutil.which("gs"):
+        return gs
+    return None
+
+
+def render(name, tmp, prefix, mode="poppler"):
+    """The pages of the file as images (PPM or PNG data)."""
     if not os.path.exists(name):
         ng("no file " + name)
     out = os.path.join(tmp, prefix)
-    r = subprocess.run(
-        ["pdftoppm", "-r", str(DPI), name, out],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
+    cmd = command(mode)
+    if cmd[0] == "gs":
+        cmd = cmd + ["-sOutputFile=%s-%%03d.ppm" % out, name]
+    else:
+        cmd = cmd + [name, out]
+    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    message = (r.stdout + r.stderr).decode("latin-1").strip()
     if r.returncode != 0:
-        ng("pdftoppm failed for %s: %s" % (name, r.stderr.decode("latin-1")))
-    if r.stderr.strip():
-        ng("pdftoppm for %s: %s" % (name, r.stderr.decode("latin-1").strip()))
+        ng("%s failed for %s: %s" % (cmd[0], name, message))
+    if message:
+        ng("%s for %s: %s" % (cmd[0], name, message))
     pages = []
-    for f in sorted(glob.glob(out + "-*.ppm")):
+    for f in sorted(glob.glob(out + "-*.p[pn][mg]")):
         with open(f, "rb") as h:
             pages.append(h.read())
     return pages
 
 
-def samples(ppm):
-    """The size and the samples of a PPM (P6) image."""
-    m = re.match(rb"P6\s+(\d+)\s+(\d+)\s+(\d+)\s", ppm)
-    return (int(m.group(1)), int(m.group(2))), ppm[m.end() :]
+def png(data):
+    """The size and the samples of a PNG image (8 bit, not interlaced)."""
+    pos, idat = 8, b""
+    while pos < len(data):
+        n, kind = struct.unpack(">I4s", data[pos : pos + 8])
+        body = data[pos + 8 : pos + 8 + n]
+        if kind == b"IHDR":
+            w, h, depth, colour, _, _, interlace = struct.unpack(">IIBBBBB", body)
+        elif kind == b"IDAT":
+            idat += body
+        pos += 12 + n
+    if depth != 8 or interlace != 0 or colour not in (0, 2, 4, 6):
+        ng("a PNG image that the tests cannot read")
+    bpp = {0: 1, 2: 3, 4: 2, 6: 4}[colour]
+    raw = zlib.decompress(idat)
+    row = w * bpp
+    out, prev = bytearray(), bytearray(row)
+    for y in range(h):
+        f = raw[y * (row + 1)]
+        cur = bytearray(raw[y * (row + 1) + 1 : (y + 1) * (row + 1)])
+        if f:
+            for i in range(row):
+                a = cur[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                if f == 1:
+                    x = a
+                elif f == 2:
+                    x = b
+                elif f == 3:
+                    x = (a + b) // 2
+                else:  # Paeth
+                    p = a + b - c
+                    pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                    x = a if pa <= pb and pa <= pc else b if pb <= pc else c
+                cur[i] = (cur[i] + x) & 255
+        out += cur
+        prev = cur
+    return (w, h), bytes(out)
+
+
+def samples(image):
+    """The size and the samples of an image (PPM P6 or PNG)."""
+    if image[:4] == b"\x89PNG":
+        return png(image)
+    m = re.match(rb"P6\s+(?:#[^\n]*\n)*(\d+)\s+(\d+)\s+(\d+)\s", image)
+    return (int(m.group(1)), int(m.group(2))), image[m.end() :]
 
 
 def differences(a, b):
@@ -198,6 +286,62 @@ def check_content(a, b):
             ng("the content streams of page %d of %s and of %s differ" % (page, a, b))
 
 
+def check_cases(listname, ref, off, on, as_off=None):
+    if not os.path.exists(listname):
+        ng("no file " + listname)
+    with open(listname) as h:
+        cases = [line.rstrip("\n").split("|", 3) for line in h if line.strip()]
+    files = {"ref": ref, "off": off, "on": on}
+    if as_off:
+        files["as-off"] = as_off
+
+    def where(i):
+        return "page %d (%s, %s)" % (i + 1, cases[i][1], cases[i][3])
+
+    shown, missing = {}, {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for mode in ("poppler", "overprint", "gs"):
+            pages = [i for i, c in enumerate(cases) if c[2] == mode]
+            if mode != "poppler" and not pages:
+                continue
+            if command(mode) is None:
+                missing[mode] = [cases[i][1] for i in pages]
+                continue
+            img = {k: render(f, tmp, k + "-" + mode, mode) for k, f in files.items()}
+            for k, f in files.items():
+                if len(img[k]) != len(cases):
+                    ng("%s has %d pages, not %d" % (f, len(img[k]), len(cases)))
+            for i in pages if mode != "poppler" else range(len(cases)):
+                n = differences(img["on"][i], img["ref"][i])
+                if n:
+                    ng(
+                        "%s: %s does not look like %s (%s, %d samples)"
+                        % (where(i), on, ref, mode, n)
+                    )
+                if as_off and mode == "poppler":
+                    n = differences(img["as-off"][i], img["off"][i])
+                    if n:
+                        ng(
+                            "%s: %s does not look like %s (%d samples)"
+                            % (where(i), as_off, off, n)
+                        )
+            for i in pages:
+                if differences(img["off"][i], img["ref"][i]) < DIFFERENT:
+                    ng(
+                        "%s: %s looks like %s (%s): the change does not show"
+                        % (where(i), off, ref, mode)
+                    )
+            if pages:
+                shown[mode] = [cases[i][1] for i in pages]
+    for mode, labels in shown.items():
+        print("   shown (%s): %s" % (mode, " ".join(labels)))
+    for mode, labels in missing.items():
+        print("   NOT CHECKED (no renderer for %s): %s" % (mode, " ".join(labels)))
+    labels = [c[1] for c in cases if c[2] == "none"]
+    if labels:
+        print("   no renderer to rely on: " + " ".join(labels))
+
+
 def main(argv):
     check, args = argv[1], argv[2:]
     if check == "wrapped":
@@ -210,6 +354,8 @@ def main(argv):
         check_differ(args[0], args[1])
     elif check == "content":
         check_content(args[0], args[1])
+    elif check == "cases":
+        check_cases(*args)
     else:
         ng("unknown check " + check)
 

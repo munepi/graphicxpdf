@@ -36,9 +36,8 @@ graphicxpdf.pdf: graphicxpdf.tex graphicxpdf.sty sample-lines.pdf
 	pdflatex -interaction=nonstopmode -halt-on-error $<
 	pdflatex -interaction=nonstopmode -halt-on-error $<
 
-## The PDF files of the tests and of the manual: sample-lines.pdf,
-## sample-lines.ai, sample-lines-ref.pdf, sample-text.pdf,
-## sample-fill.pdf and sample-pages.pdf
+## The PDF files of the tests and of the manual (sample-*.pdf and
+## sample-lines.ai): see make-samples.py
 sample-lines.pdf: make-samples.py
 	$(PYTHON) make-samples.py
 
@@ -56,6 +55,8 @@ sample-lines.pdf: make-samples.py
 ##      differ   the pages of two PDF files do not look the same
 ##      content  the content streams of the pages of two PDF files are
 ##               the same
+##      cases    page by page, for a test with one parameter of the
+##               graphics state on each page (see test-cases.tex)
 ##  * test-basic, test-leak, test-ai: with graphicxpdf the pages look
 ##    like the reference; without it they do not (so the test would
 ##    see a leak).  test-ai is not run without the package: pdftex.def
@@ -82,6 +83,9 @@ ERRORS := \
 ## run <jobname> <definitions> <file>: compile <file>.tex with $$eng
 ## as <jobname> (+ (x)dvipdfmx) and check for errors and warnings.
 ## check <arguments>: test-check.py
+## cases <file>: compile <file>.tex (a test with one parameter on
+## each page) with $$eng as it is, as the reference and without the
+## package.
 SETUP = \
   $(if $(TEXBIN),export PATH="$(TEXBIN):$$PATH";) \
   echo "== `pdflatex --version | head -1`"; \
@@ -109,13 +113,19 @@ SETUP = \
       echo "NG: warning of (x)dvipdfmx in $$job.term"; exit 1; fi; \
     [ -f $$job.pdf ] || { echo "NG: no $$job.pdf"; exit 1; }; \
   }; \
-  check () { $(PYTHON) test-check.py "$$@" || exit 1; }
+  check () { $(PYTHON) test-check.py "$$@" || exit 1; }; \
+  off='\def\GFXPDFoff{}'; ref='\def\GFXPDFoff{}\def\GFXPDFref{}'; \
+  cases () { \
+    t=$$1-$$eng; \
+    run $$t '' $$1; \
+    run $$t-ref "$$ref" $$1; \
+    run $$t-off "$$off" $$1; \
+  }
 
 .PHONY: test
 test: sample-lines.pdf
 	@set -e; \
 	$(SETUP); \
-	off='\def\GFXPDFoff{}'; ref='\def\GFXPDFoff{}\def\GFXPDFref{}'; \
 	for eng in $(ENGINES); do \
 	  for c in basic:2 leak:9 ai:2; do \
 	    name=test-$${c%%:*}; count=$${c#*:}; t=$$name-$$eng; \
@@ -191,6 +201,6 @@ test: sample-lines.pdf
 .PHONY: clean
 clean: ## Clean this repository
 	rm -rf graphicxpdf.zip graphicxpdf
-	rm -f *.aux *.log *.out *.toc *.dvi *.xdv *.synctex.gz *.term
+	rm -f *.aux *.log *.out *.toc *.dvi *.xdv *.synctex.gz *.term *.cases
 	rm -f test-*.pdf sample-*.pdf sample-lines.ai
 	find . -type f -name "*~" -delete

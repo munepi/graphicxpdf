@@ -1,0 +1,122 @@
+%% test-cases.tex
+%% ==============
+%% The preamble of the test files with one parameter of the graphics
+%% state on each page (test-params.tex, test-extgstate.tex); \input
+%% this file first.  It reads test-common.tex.
+%%
+%% A page is a case: one parameter is changed in front of one
+%% \includegraphics, and the page is as large as the included file
+%% (200bp x 90bp) with a margin of 3mm, so that "make gallery" can put
+%% the pages side by side.  The cases are listed in <jobname>.cases,
+%% one on each line:
+%%   <page>|<label>|<shown>|<what is changed>
+%% <shown> says which renderer shows the change (test-check.py, check
+%% "cases"):
+%%   poppler    pdftoppm
+%%   overprint  pdftoppm -overprint, or gs -dOverprint=/simulate
+%%   gs         Ghostscript, but not pdftoppm
+%%   none       no renderer that the tests can rely on
+%%
+%% \GFXPDFparam{<label>}{<shown>}{<operators>}{<file>}
+%%   A case: <operators> in the content stream of the page
+%%   (\GFXPDFleak), then \includegraphics{<file>}.
+%% \GFXPDFextgs[<what is changed>]{<label>}{<shown>}{<entries>}{<file>}
+%%   A case: an ExtGState with <entries> is set with "gs", then
+%%   \includegraphics{<file>}.  <what is changed> is <entries> if it
+%%   is not given.
+%% \GFXPDFback
+%%   The next case has a yellow background behind the included file.
+%% \GFXPDFnogroup{<shown>}
+%%   <shown> if the driver includes the page of a PDF file as it is
+%%   (xetex.def); "none" if it makes the page a transparency group
+%%   (pdftex.def, luatex.def, dvipdfmx.def), in which the stroking
+%%   alpha that is set around it does not apply.
+%% \GFXPDFstream<macro>{<entries>}{<data>}
+%%   A stream object with <entries> in its dictionary and <data> as
+%%   its data.  <macro> is defined as the reference to it.
+%% \GFXPDFhere{<operators>}
+%%   <operators> in the content stream of the page, with the origin of
+%%   the coordinates at the current point.  With \GFXPDFextgs, this is
+%%   the lower left corner of the included file.
+%%
+%% With \GFXPDFref (the reference), nothing is changed: \GFXPDFparam
+%% and \GFXPDFextgs include the file only.
+\input{test-common}
+\usepackage[paperwidth=77mm,paperheight=38mm,margin=3mm]{geometry}
+\makeatletter
+\newcount\GFXPDF@cases
+\newcount\GFXPDF@objects
+\newif\ifGFXPDF@back
+\newwrite\GFXPDF@list
+\immediate\openout\GFXPDF@list=\jobname.cases
+\AtEndDocument{\immediate\closeout\GFXPDF@list}
+\ifxetex
+  \newcommand\GFXPDFnogroup[1]{#1}
+\else
+  \newcommand\GFXPDFnogroup[1]{none}
+\fi
+%% \GFXPDF@setgs{<entries>}: the ExtGState is put in the resources of
+%% the page (pdfTeX, LuaTeX: of all pages) as /GfxLeak<number>
+\ifpdf
+  \ifluatex
+    \protected\def\GFXPDFhere#1{\pdfextension literal{#1}}
+    \def\GFXPDF@resources#1{\global\pdfvariable pageresources{#1}}
+    \def\GFXPDFstream#1#2#3{%
+      \immediate\pdfextension obj stream attr{#2}{#3}%
+      \xdef#1{\the\numexpr\pdffeedback lastobj\relax\space 0 R}}
+  \else
+    \protected\def\GFXPDFhere#1{\pdfliteral{#1}}
+    \def\GFXPDF@resources#1{\global\pdfpageresources{#1}}
+    \def\GFXPDFstream#1#2#3{%
+      \immediate\pdfobj stream attr{#2}{#3}%
+      \xdef#1{\the\pdflastobj\space 0 R}}
+  \fi
+  \gdef\GFXPDF@gslist{}
+  \def\GFXPDF@setgs#1{%
+    \global\advance\GFXPDF@objects 1
+    \xdef\GFXPDF@gslist{%
+      \GFXPDF@gslist /GfxLeak\the\GFXPDF@objects\space << #1 >> }%
+    \xdef\GFXPDF@temp{/ExtGState << \GFXPDF@gslist >>}%
+    \expandafter\GFXPDF@resources\expandafter{\GFXPDF@temp}%
+    \GFXPDFhere{/GfxLeak\the\GFXPDF@objects\space gs}}
+\else
+  \protected\def\GFXPDFhere#1{\special{pdf:literal #1}}
+  \def\GFXPDFstream#1#2#3{%
+    \global\advance\GFXPDF@objects 1
+    \special{pdf:stream @gfxleak\the\GFXPDF@objects\space (#3) << #2 >>}%
+    \xdef#1{@gfxleak\the\GFXPDF@objects}}
+  \def\GFXPDF@setgs#1{%
+    \global\advance\GFXPDF@objects 1
+    \special{pdf:put @resources
+      << /ExtGState << /GfxLeak\the\GFXPDF@objects\space << #1 >> >> >>}%
+    \GFXPDFhere{/GfxLeak\the\GFXPDF@objects\space gs}}
+\fi
+\ifdefined\GFXPDFref
+  \def\GFXPDF@setgs#1{}
+\fi
+\newcommand\GFXPDFback{\global\GFXPDF@backtrue}
+%% \GFXPDF@case{<label>}{<shown>}{<what is changed>}: a new page, the
+%% line of <jobname>.cases and the background
+\def\GFXPDF@case#1#2#3{%
+  \ifnum\GFXPDF@cases>0 \newpage\fi
+  \global\advance\GFXPDF@cases 1
+  \immediate\write\GFXPDF@list{\the\GFXPDF@cases|#1|#2|\detokenize{#3}}%
+  \leavevmode
+  \ifGFXPDF@back
+    \GFXPDFhere{q 1 1 0 rg -6 -6 212 102 re f Q}%
+    \global\GFXPDF@backfalse
+  \fi}
+\newcommand\GFXPDFparam[4]{%
+  \GFXPDF@case{#1}{#2}{#3}%
+  \GFXPDFleak{#3}%
+  \includegraphics{#4}}
+\newcommand\GFXPDFextgs[5][]{%
+  \def\GFXPDF@temp{#1}%
+  \ifx\GFXPDF@temp\@empty
+    \GFXPDF@case{#2}{#3}{#4}%
+  \else
+    \GFXPDF@case{#2}{#3}{#1}%
+  \fi
+  \GFXPDF@setgs{#4}%
+  \includegraphics{#5}}
+\makeatother

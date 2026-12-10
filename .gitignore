@@ -6,6 +6,7 @@
 *.xdv
 *.synctex.gz
 *.term
+*.cases
 test-*.pdf
 sample-*.pdf
 sample-lines.ai
