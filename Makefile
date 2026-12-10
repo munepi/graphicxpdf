@@ -55,8 +55,7 @@ sample-lines.pdf: make-samples.py
 ##      differ   the pages of two PDF files do not look the same
 ##      content  the content streams of the pages of two PDF files are
 ##               the same
-##      cases    page by page, for a test with one parameter of the
-##               graphics state on each page (see test-cases.tex)
+##      cases    page by page: see test-params below
 ##  * test-basic, test-leak, test-ai: with graphicxpdf the pages look
 ##    like the reference; without it they do not (so the test would
 ##    see a leak).  test-ai is not run without the package: pdftex.def
@@ -64,6 +63,11 @@ sample-lines.pdf: make-samples.py
 ##  * test-opacity: with resetgstate=full the pages look like the
 ##    reference; with resetgstate=true they look as without the package
 ##    (the opacity still applies), which is not like the reference
+##  * test-params: one parameter of the graphics state on each page
+##    (see test-cases.tex).  With graphicxpdf each page looks like the
+##    reference; without it, each page whose change a renderer shows
+##    does not.  The check "cases" writes which parameters were seen
+##    in which renderer, and which were not.
 ##  * test-keys, test-pdfpages: the pages look the same with
 ##    graphicxpdf (resetgstate=true and full) as without it
 ##  * test-image, test-false: the content streams of the pages are the
@@ -151,6 +155,11 @@ test: sample-lines.pdf
 	  check same $$t.pdf $$t-ref.pdf; \
 	  check same $$t-true.pdf $$t-off.pdf; \
 	  check differ $$t-off.pdf $$t-ref.pdf; \
+	  echo "== $$eng test-params"; \
+	  cases test-params; \
+	  check wrapped 15 $$t.pdf; \
+	  check wrapped 0 $$t-off.pdf; \
+	  check cases $$t.cases $$t-ref.pdf $$t-off.pdf $$t.pdf; \
 	  for c in keys:29 pdfpages:6; do \
 	    name=test-$${c%%:*}; count=$${c#*:}; t=$$name-$$eng; \
 	    echo "== $$eng $$name"; \

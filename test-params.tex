@@ -1,0 +1,32 @@
+%% test-params.tex
+%% ===============
+%% The parameters of the graphics state that have operators, one on
+%% each page: the parameter is changed in front of \includegraphics,
+%% and the included file relies on its initial value.
+%% With \GFXPDFref, nothing is changed.
+%%
+%% The rendering intent and the flatness tolerance do not show in
+%% pdftoppm or Ghostscript ("none"): for these, the tests see only
+%% that the operators are written and that nothing else changes.
+\input{test-cases}
+\begin{document}
+%% the line
+\GFXPDFparam{w}{poppler}{0.2 w}{sample-lines.pdf}
+\GFXPDFparam{J}{poppler}{1 J}{sample-join.pdf}
+\GFXPDFparam{j}{poppler}{1 j}{sample-join.pdf}
+\GFXPDFparam{M}{poppler}{1 M}{sample-join.pdf}
+\GFXPDFparam{d}{poppler}{[6 4] 0 d}{sample-join.pdf}
+%% the colours
+\GFXPDFparam{g}{poppler}{0 0 1 rg}{sample-text.pdf}
+\GFXPDFparam{G}{poppler}{1 0 0 RG}{sample-join.pdf}
+%% the text state
+\GFXPDFparam{Tc}{poppler}{3 Tc}{sample-text.pdf}
+\GFXPDFparam{Tw}{poppler}{10 Tw}{sample-words.pdf}
+\GFXPDFparam{Tz}{poppler}{60 Tz}{sample-text.pdf}
+\GFXPDFparam{TL}{poppler}{24 TL}{sample-words.pdf}
+\GFXPDFparam{Tr}{poppler}{1 Tr}{sample-text.pdf}
+\GFXPDFparam{Ts}{poppler}{5 Ts}{sample-text.pdf}
+%% the rendering intent and the flatness tolerance
+\GFXPDFparam{ri}{none}{/Saturation ri}{sample-fill.pdf}
+\GFXPDFparam{i}{none}{100 i}{sample-curve.pdf}
+\end{document}
