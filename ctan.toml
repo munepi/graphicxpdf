@@ -13,8 +13,9 @@ be left out, and Adobe Illustrator, for one, does not write the line
 width of a line of 1bp.  pdfTeX, LuaTeX, dvipdfmx and XeTeX paint an
 included page as a form XObject, which starts with the graphics state
 of the place where it is painted.  So what the surrounding material
-has set leaks into the included page: in a tcolorbox, the line of 1bp
-gets about 0.4bp wide.
+has set leaks into the included page: in a tcolorbox or in a node of
+TikZ, where PGF has set the line width to 0.4pt, the line of 1bp gets
+about 0.4bp wide.
 </p>
 <p>
 Loaded after graphicx, this package wraps the inclusion of PDF files
