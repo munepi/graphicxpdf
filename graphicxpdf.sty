@@ -50,7 +50,7 @@
 %%     resetgstate=full   in addition the parameters that can only be
 %%                        set with an ExtGState dictionary: opacity,
 %%                        blend mode, soft mask, overprint, stroke
-%%                        adjustment and alpha source;
+%%                        adjustment, alpha source and text knockout;
 %%     resetgstate=false  nothing: the output of the driver as it is.
 %%   The key can be given as a package option, with \graphicxpdfsetup
 %%   and as a key of \includegraphics.
@@ -224,10 +224,17 @@
   }
 
 %% The parameters that can only be set with an ExtGState dictionary
+%% (PDF Reference, sixth edition, table 4.8; ISO 32000-1, table 58):
+%% stroking and nonstroking alpha, blend mode, soft mask, overprint
+%% and overprint mode, stroke adjustment, alpha source (the initial
+%% values of tables 4.2 and 4.3; ISO: tables 52 and 53) and text
+%% knockout (section 5.2.7; ISO: 9.3.8).  Those whose initial value
+%% is "installation-dependent" (black generation, undercolor removal,
+%% transfer function, halftone, smoothness) are not set.
 \tl_const:Nn \c__gfxpdf_extgstate_tl
   {
     <<~/Type~/ExtGState~/CA~1~/ca~1~/BM~/Normal~/SMask~/None~
-    /OP~false~/op~false~/OPM~0~/SA~false~/AIS~false~>>
+    /OP~false~/op~false~/OPM~0~/SA~false~/AIS~false~/TK~true~>>
   }
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
