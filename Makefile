@@ -223,9 +223,31 @@ test: sample-lines.pdf
 	done; \
 	echo "All tests passed ($(GFXPDFVER))"
 
+## The pages of test-params and test-extgstate side by side, for each
+## engine of $(ENGINES): gallery-<engine>.pdf.  Each row is a parameter
+## of the graphics state; the columns are the page without graphicxpdf,
+## with it and the reference.  The pages are the PDF files that "make
+## test" compares, included as they are, so the file shows how a viewer
+## renders them.
+.PHONY: gallery
+gallery: sample-lines.pdf
+	@set -e; \
+	$(SETUP); \
+	for eng in $(ENGINES); do \
+	  echo "== $$eng gallery"; \
+	  cases test-params; \
+	  cases test-extgstate; \
+	  for n in 1 2; do \
+	    pdflatex -interaction=nonstopmode -halt-on-error -jobname=gallery-$$eng \
+	      "\\def\\GALLERYengine{$$eng}\\input gallery" >gallery-$$eng.term 2>&1 || \
+	      { echo "NG: error in gallery-$$eng.log"; exit 1; }; \
+	  done; \
+	  echo "   gallery-$$eng.pdf"; \
+	done
+
 .PHONY: clean
 clean: ## Clean this repository
 	rm -rf graphicxpdf.zip graphicxpdf
 	rm -f *.aux *.log *.out *.toc *.dvi *.xdv *.synctex.gz *.term *.cases
-	rm -f test-*.pdf sample-*.pdf sample-lines.ai
+	rm -f test-*.pdf gallery-*.pdf sample-*.pdf sample-lines.ai
 	find . -type f -name "*~" -delete

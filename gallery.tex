@@ -1,0 +1,152 @@
+%% gallery.tex
+%% ===========
+%% The pages of test-params.tex and test-extgstate.tex side by side:
+%% one row for each parameter of the graphics state, with the page
+%% without graphicxpdf, with it, and the reference.  "make gallery"
+%% compiles the tests and then this file with pdflatex, for each
+%% engine:
+%%   pdflatex -jobname=gallery-<engine>
+%%     "\def\GALLERYengine{<engine>}\input gallery"
+%% It reads test-params-<engine>.cases and test-extgstate-<engine>.cases
+%% (see test-cases.tex) and includes the pages of the PDF files of the
+%% tests as they are.  graphicxpdf is not loaded here: nothing is
+%% changed around the pages, so nothing has to be set back.
+%%
+%% Copyright (c) 2026 Munehiro Yamamoto <munepixyz@gmail.com>
+%% License: LPPL 1.3c or later
+\ifdefined\GALLERYengine\else\def\GALLERYengine{pdflatex}\fi
+\pdfminorversion=7
+\documentclass[a4paper,landscape]{article}
+\usepackage[margin=12mm,bottom=16mm,footskip=8mm]{geometry}
+\usepackage{graphicx}
+\usepackage{array,longtable,booktabs}
+\setlength\parindent{0pt}
+\setlength\parskip{\smallskipamount}
+\setlength\fboxsep{0pt}
+\setlength\fboxrule{0.2pt}
+\renewcommand\arraystretch{1.1}
+
+%% \GalleryPage{<file>}{<page>}: a page of a PDF file of the tests,
+%% with a frame along the edge of the page
+\newlength\GalleryWidth
+\setlength\GalleryWidth{50mm}
+\newcommand\GalleryPage[2]{%
+  \fbox{\includegraphics[page=#2,width=\GalleryWidth]{#1.pdf}}}
+%% \GalleryNote{<shown>}: what test-cases.tex says about the renderers
+\makeatletter
+\newcommand\GalleryNote[1]{%
+  \@ifundefined{Gallery@note@#1}{#1}{\@nameuse{Gallery@note@#1}}}
+\@namedef{Gallery@note@poppler}{the change shows in pdftoppm}
+\@namedef{Gallery@note@overprint}{the change shows where overprint is
+  simulated (pdftoppm -overprint, gs -dOverprint=/simulate; Acrobat:
+  Overprint Preview)}
+\@namedef{Gallery@note@gs}{the change shows in Ghostscript, not in
+  pdftoppm}
+\@namedef{Gallery@note@none}{the tests do not rely on a renderer for
+  this change: they see only what is written to the PDF file}
+\makeatother
+%% \GalleryLabel{<label>}{<shown>}{<what is changed>}
+\newcommand\GalleryLabel[3]{%
+  \raggedright
+  {\large\ttfamily #1}\par
+  {\small\ttfamily #3}\par
+  {\footnotesize\GalleryNote{#2}\par}}
+
+\ExplSyntaxOn
+\ior_new:N \g__gallery_ior
+\seq_new:N \l__gallery_case_seq
+\tl_new:N \l__gallery_body_tl
+%% \GalleryRows{<name of the test>}{<suffixes of the columns>}: the
+%% rows of a table, one for each line of <name>-<engine>.cases
+\NewDocumentCommand \GalleryRows { m m }
+  {
+    \tl_clear:N \l__gallery_body_tl
+    \ior_open:Nn \g__gallery_ior { #1 - \GALLERYengine .cases }
+    \ior_str_map_inline:Nn \g__gallery_ior
+      {
+        \seq_set_split:Nnn \l__gallery_case_seq { | } {##1}
+        \int_compare:nNnT { \seq_count:N \l__gallery_case_seq } = { 4 }
+          {
+            \tl_put_right:Ne \l__gallery_body_tl
+              {
+                \exp_not:N \GalleryLabel
+                  { \seq_item:Nn \l__gallery_case_seq { 2 } }
+                  { \seq_item:Nn \l__gallery_case_seq { 3 } }
+                  { \seq_item:Nn \l__gallery_case_seq { 4 } }
+              }
+            \clist_map_inline:nn {#2}
+              {
+                \tl_put_right:Ne \l__gallery_body_tl
+                  {
+                    & \exp_not:N \GalleryPage
+                      { #1 - \GALLERYengine ####1 }
+                      { \seq_item:Nn \l__gallery_case_seq { 1 } }
+                  }
+              }
+            \tl_put_right:Nn \l__gallery_body_tl { \\ \addlinespace }
+          }
+      }
+    \ior_close:N \g__gallery_ior
+    \l__gallery_body_tl
+  }
+\ExplSyntaxOff
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}p{55mm}}
+\newcolumntype{P}{>{\centering\arraybackslash}m{\GalleryWidth}}
+\newcommand\GalleryHead[1]{\footnotesize #1}
+
+\begin{document}
+{\Large graphicxpdf: the parameters of the graphics state, one by one
+  \hfill \texttt{\GALLERYengine}\par}
+\medskip
+
+Each row is one page of a test file, compiled in several ways.  On
+that page, one parameter of the graphics state is changed in front of
+\verb|\includegraphics| (first column: the operators, or the entries
+of the ExtGState dictionary), and the included PDF file relies on the
+initial value of that parameter.  The frames are the edges of the
+pages.
+
+\textbf{What to look for:} with graphicxpdf, the page has to look like
+the reference, where nothing is changed.  For the parameters that have
+operators this is the column \texttt{resetgstate=true}.  For the
+parameters of an ExtGState dictionary it is the column
+\texttt{resetgstate=full}; there, \texttt{resetgstate=true} has to
+look like the page without the package.  \texttt{make test} compares
+the same pages after rendering them; the note in the first column says
+in which renderer the change shows.
+
+\section*{The parameters that have operators (\texttt{test-params.tex})}
+
+\begin{longtable}{@{}LPPP@{}}
+\toprule
+& \GalleryHead{without graphicxpdf}
+& \GalleryHead{\texttt{resetgstate=true}}
+& \GalleryHead{reference} \\
+\midrule
+\endhead
+\GalleryRows{test-params}{-off,{},-ref}
+\bottomrule
+\end{longtable}
+
+\newpage
+\section*{The parameters of an ExtGState dictionary
+  (\texttt{test-extgstate.tex})}
+
+The stroking alpha (\texttt{/CA}) that is set around a transparency
+group does not apply to the group; pdftex.def, luatex.def and
+dvipdfmx.def include the page of a PDF file as such a group, xetex.def
+does not.
+
+\begin{longtable}{@{}LPPPP@{}}
+\toprule
+& \GalleryHead{without graphicxpdf}
+& \GalleryHead{\texttt{resetgstate=true}}
+& \GalleryHead{\texttt{resetgstate=full}}
+& \GalleryHead{reference} \\
+\midrule
+\endhead
+\GalleryRows{test-extgstate}{-off,-true,{},-ref}
+\bottomrule
+\end{longtable}
+\end{document}

@@ -8,6 +8,7 @@
 *.term
 *.cases
 test-*.pdf
+gallery-*.pdf
 sample-*.pdf
 sample-lines.ai
 graphicxpdf.zip
