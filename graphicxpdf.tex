@@ -51,10 +51,12 @@ form XObject starts with the graphics state at the time of
   from that, the graphics state of the form is inherited from the one
   in effect at the time of \texttt{Do}: \pdfref{section 4.9}{8.10.1}.}
 so what the surrounding material has set leaks into the included
-page.  \pkg{tcolorbox} sets the line width to
-0.3985\,bp for its frame; a PDF file that is included in the box and
-does not set the line width for a line of 1\,bp gets this line
-0.3985\,bp wide.
+page.  \pkg{pgf} sets the line width to 0.4\,pt at the start of every
+picture, and its driver writes this as \texttt{0.3985 w}.  A
+\pkg{tcolorbox} is such a picture, with its text put into it by
+\cs{pgftext}; a PDF file that is included in the box and does not set
+the line width for a line of 1\,bp gets this line 0.3985\,bp wide.
+The same happens in a node of Ti\emph{k}Z.
 
 The file \texttt{sample-lines.pdf} below has three lines, of 1\,bp, 0.5\,bp
 and 2\,bp from top to bottom, and no \texttt{w} for the first one.

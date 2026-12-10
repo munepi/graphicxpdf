@@ -22,9 +22,11 @@
 %%   of an included page and paint it with the operator Do.  A form
 %%   XObject starts with the graphics state at the time of Do (PDF
 %%   Reference, sixth edition, 4.9; ISO 32000-1, 8.10), so what the
-%%   surrounding material has set leaks into the included page: in a
-%%   tcolorbox, which sets "0.3985 w", the line of 1bp of the
-%%   Illustrator file gets 0.3985bp wide.
+%%   surrounding material has set leaks into the included page.  PGF
+%%   sets the line width to 0.4pt at the start of every picture, which
+%%   its driver writes as "0.3985 w": in a tcolorbox, which is such a
+%%   picture with its text put into it, or in a node of TikZ, the line
+%%   of 1bp of the Illustrator file gets 0.3985bp wide.
 %%
 %% References
 %%   Adobe Systems Incorporated: PDF Reference, sixth edition: Adobe

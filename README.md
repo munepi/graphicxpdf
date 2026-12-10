@@ -4,7 +4,7 @@
 
 The content stream of a PDF page is written for the initial graphics state: an operator that would set a parameter to its initial value may be left out. Adobe Illustrator, for one, does not write `1 w` for a line of 1bp.
 
-pdfTeX, LuaTeX, dvipdfmx and XeTeX (xdvipdfmx) make a form XObject of an included page and paint it with the operator `Do`. A form XObject starts with the graphics state at the time of `Do` (PDF Reference, sixth edition, 4.9; ISO 32000-1, 8.10), so what the surrounding material has set leaks into the included page. In a tcolorbox, which sets `0.3985 w`, the line of 1bp of an Illustrator file gets 0.3985bp wide: thinner than a line of 0.5bp of the same file. The same holds for the line cap, join and dash, the colours and the text state (e.g. the outline of `1 Tr`).
+pdfTeX, LuaTeX, dvipdfmx and XeTeX (xdvipdfmx) make a form XObject of an included page and paint it with the operator `Do`. A form XObject starts with the graphics state at the time of `Do` (PDF Reference, sixth edition, 4.9; ISO 32000-1, 8.10), so what the surrounding material has set leaks into the included page. PGF sets the line width to 0.4pt at the start of every picture, which its driver writes as `0.3985 w`. A tcolorbox is such a picture, with its text put into it, so the line of 1bp of an Illustrator file that is included in the box gets 0.3985bp wide: thinner than a line of 0.5bp of the same file. The same happens in a node of TikZ. The same holds for the line cap, join and dash, the colours and the text state (e.g. the outline of `1 Tr`).
 
 Loaded after graphicx, the graphicxpdf package wraps the inclusion of PDF files, so that the output of each `\includegraphics` of a PDF file is
 
