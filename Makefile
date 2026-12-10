@@ -55,7 +55,8 @@ sample-lines.pdf: make-samples.py
 ##      differ   the pages of two PDF files do not look the same
 ##      content  the content streams of the pages of two PDF files are
 ##               the same
-##      cases    page by page: see test-params below
+##      cases    page by page: see test-params and test-extgstate below
+##      extgstate  the entries of the ExtGState of resetgstate=full
 ##  * test-basic, test-leak, test-ai: with graphicxpdf the pages look
 ##    like the reference; without it they do not (so the test would
 ##    see a leak).  test-ai is not run without the package: pdftex.def
@@ -63,11 +64,15 @@ sample-lines.pdf: make-samples.py
 ##  * test-opacity: with resetgstate=full the pages look like the
 ##    reference; with resetgstate=true they look as without the package
 ##    (the opacity still applies), which is not like the reference
-##  * test-params: one parameter of the graphics state on each page
-##    (see test-cases.tex).  With graphicxpdf each page looks like the
-##    reference; without it, each page whose change a renderer shows
-##    does not.  The check "cases" writes which parameters were seen
-##    in which renderer, and which were not.
+##  * test-params, test-extgstate: one parameter of the graphics state
+##    on each page (see test-cases.tex).  With graphicxpdf (test-params:
+##    resetgstate=true, test-extgstate: resetgstate=full) each page
+##    looks like the reference; without it, each page whose change a
+##    renderer shows does not.  test-extgstate with resetgstate=true
+##    looks as without the package.  The check "cases" writes which
+##    parameters were seen in which renderer, and which were not.
+##  * test-opacity, test-extgstate: the ExtGState of resetgstate=full
+##    has the entries that it is meant to have (check "extgstate")
 ##  * test-keys, test-pdfpages: the pages look the same with
 ##    graphicxpdf (resetgstate=true and full) as without it
 ##  * test-image, test-false: the content streams of the pages are the
@@ -87,9 +92,9 @@ ERRORS := \
 ## run <jobname> <definitions> <file>: compile <file>.tex with $$eng
 ## as <jobname> (+ (x)dvipdfmx) and check for errors and warnings.
 ## check <arguments>: test-check.py
-## cases <file>: compile <file>.tex (a test with one parameter on
-## each page) with $$eng as it is, as the reference and without the
-## package.
+## cases <file>: compile <file>.tex (test-params or test-extgstate)
+## with $$eng as it is, as the reference and without the package;
+## test-extgstate with resetgstate=true as well.
 SETUP = \
   $(if $(TEXBIN),export PATH="$(TEXBIN):$$PATH";) \
   echo "== `pdflatex --version | head -1`"; \
@@ -124,6 +129,9 @@ SETUP = \
     run $$t '' $$1; \
     run $$t-ref "$$ref" $$1; \
     run $$t-off "$$off" $$1; \
+    if [ $$1 = test-extgstate ]; then \
+      run $$t-true '\def\GFXPDFreset{true}' $$1; \
+    fi; \
   }
 
 .PHONY: test
@@ -155,11 +163,19 @@ test: sample-lines.pdf
 	  check same $$t.pdf $$t-ref.pdf; \
 	  check same $$t-true.pdf $$t-off.pdf; \
 	  check differ $$t-off.pdf $$t-ref.pdf; \
+	  check extgstate $$t.pdf; \
 	  echo "== $$eng test-params"; \
 	  cases test-params; \
 	  check wrapped 15 $$t.pdf; \
 	  check wrapped 0 $$t-off.pdf; \
 	  check cases $$t.cases $$t-ref.pdf $$t-off.pdf $$t.pdf; \
+	  echo "== $$eng test-extgstate"; \
+	  cases test-extgstate; \
+	  check wrapped 10 $$t.pdf full; \
+	  check wrapped 10 $$t-true.pdf; \
+	  check wrapped 0 $$t-off.pdf; \
+	  check extgstate $$t.pdf; \
+	  check cases $$t.cases $$t-ref.pdf $$t-off.pdf $$t.pdf $$t-true.pdf; \
 	  for c in keys:29 pdfpages:6; do \
 	    name=test-$${c%%:*}; count=$${c#*:}; t=$$name-$$eng; \
 	    echo "== $$eng $$name"; \

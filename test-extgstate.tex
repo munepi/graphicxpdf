@@ -1,0 +1,52 @@
+%% test-extgstate.tex
+%% ==================
+%% The parameters of the graphics state that are set with an ExtGState
+%% only, one on each page: the parameter is changed in front of
+%% \includegraphics, and the included file relies on its initial
+%% value.  resetgstate=full sets them back for the included page,
+%% resetgstate=true does not.
+%% With \GFXPDFref, nothing is changed.
+%% The value of resetgstate is taken from \GFXPDFreset (default: full).
+%%
+%%  * The stroking alpha (/CA) that is set around a transparency group
+%%    does not apply to the group: it shows with xetex.def only.
+%%  * Overprint (/OP, /op, /OPM) shows where overprint is simulated.
+%%  * Text knockout (/TK) shows in Ghostscript.
+%%  * For stroke adjustment (/SA) and the alpha source (/AIS), the
+%%    tests do not rely on a renderer ("none"): they see only that the
+%%    ExtGState is set and that nothing else changes.
+%%    /AIS true does not show in Ghostscript; pdftoppm shows a change
+%%    where the included page is a transparency group, but not the
+%%    same one.  /SA true does not show in either of them.
+%%    Ghostscript strokes with stroke adjustment unless /SA false is
+%%    set, although the initial value is false (PDF Reference, table
+%%    4.2): there, the page with resetgstate=full (/SA false) does not
+%%    look like the reference, in which /SA is not set at all.  The
+%%    tests do not compare this page in Ghostscript.
+\input{test-cases}
+\ifdefined\GFXPDFreset\else\def\GFXPDFreset{full}\fi
+\begin{document}
+\graphicxpdfsetup{resetgstate=\GFXPDFreset}
+%% the transparency
+\GFXPDFextgs{CA}{\GFXPDFnogroup{poppler}}{/CA 0.3}{sample-stroke.pdf}
+\GFXPDFback
+\GFXPDFextgs{ca}{poppler}{/ca 0.3}{sample-fill.pdf}
+\GFXPDFback
+\GFXPDFextgs{BM}{poppler}{/BM /Multiply}{sample-fill.pdf}
+%% a soft mask: the left half of the included file is opaque
+\GFXPDFstream\GFXPDFmask{/Type /XObject /Subtype /Form
+  /BBox [-10 -10 210 100] /Group << /S /Transparency /CS /DeviceGray >>}
+  {1 g -10 -10 110 110 re f 0.2 g 100 -10 110 110 re f}
+\GFXPDFback
+\GFXPDFextgs[/SMask << /S /Luminosity /G ... >>]{SMask}{poppler}
+  {/SMask << /S /Luminosity /G \GFXPDFmask\space >>}{sample-fill.pdf}
+%% overprint
+\GFXPDFextgs{OP}{overprint}{/OP true}{sample-spot.pdf}
+\GFXPDFextgs{op}{overprint}{/op true}{sample-spot.pdf}
+\GFXPDFextgs{OPM}{overprint}{/OPM 1}{sample-opm.pdf}
+%% stroke adjustment, alpha source, text knockout
+\GFXPDFextgs{SA}{none}{/SA true}{sample-grid.pdf}
+\GFXPDFback
+\GFXPDFextgs{AIS}{none}{/AIS true}{sample-knockout.pdf}
+\GFXPDFextgs{TK}{gs}{/TK false}{sample-glyphs.pdf}
+\end{document}

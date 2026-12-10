@@ -33,6 +33,9 @@
 #       The renderers are pdftoppm ("poppler"), pdftoppm -overprint or
 #       gs -dOverprint=/simulate ("overprint") and gs ("gs").  What a
 #       missing renderer would show is not checked; this is written.
+#   extgstate <a.pdf>
+#       The ExtGState dictionaries that resetgstate=full sets are in
+#       <a.pdf> and have the entries of EXTGSTATE.
 #
 # The exit status is 0 if the check passes; otherwise the reason is
 # written and the exit status is 1.  qpdf and pdftoppm are needed;
@@ -51,6 +54,21 @@ OPERATORS = (
     "1 w 0 J 0 j 10 M [] 0 d 0 g 0 G "
     "0 Tc 0 Tw 100 Tz 0 TL 0 Tr 0 Ts /RelativeColorimetric ri 1 i"
 ).split()
+
+# The entries of the ExtGState of resetgstate=full
+EXTGSTATE = {
+    "/Type": "/ExtGState",
+    "/CA": 1,
+    "/ca": 1,
+    "/BM": "/Normal",
+    "/SMask": "/None",
+    "/OP": "false",
+    "/op": "false",
+    "/OPM": 0,
+    "/SA": "false",
+    "/AIS": "false",
+    "/TK": "true",
+}
 
 # Rendering: resolution, the difference of a sample (0..255) that is
 # taken for a difference of the pages, and the number of such samples
@@ -342,6 +360,54 @@ def check_cases(listname, ref, off, on, as_off=None):
         print("   no renderer to rely on: " + " ".join(labels))
 
 
+def dictionaries(data, name):
+    """The dictionaries that are the values of the keys <name>."""
+    found = []
+    for m in re.finditer(name + rb"\s*<<", data):
+        depth, pos = 1, m.end()
+        for t in re.finditer(rb"<<|>>", data[pos:]):
+            depth += 1 if t.group() == b"<<" else -1
+            if depth == 0:
+                toks = data[pos : pos + t.start()].decode("latin-1").split()
+                found.append(dict(zip(toks[::2], toks[1::2])))
+                break
+    return found
+
+
+def check_extgstate(name):
+    data = qdf(name)
+    # (x)dvipdfmx: the name that follows the operators, /DPX_GS<number>.
+    # (The ExtGState that pdf:exgstate sets in front of Q is another
+    # one: the values that dvipdfmx takes for the initial ones.)
+    names = set()
+    n = len(OPERATORS)
+    for stream in page_contents(data):
+        toks = tokens(stream)
+        for start, _ in blocks(toks):
+            if toks[start + n + 2 : start + n + 3] == ["gs"]:
+                names.add(toks[start + n + 1])
+    # pdfTeX, LuaTeX: /GfxPdfGS in a form
+    if not names and b"/GfxPdfGS gs" in data:
+        names.add("/GfxPdfGS")
+    if not names:
+        ng("%s: no ExtGState of resetgstate=full is set" % name)
+    for key in sorted(names):
+        found = dictionaries(data, key.encode("latin-1") + rb"(?![0-9A-Za-z])")
+        if not found:
+            ng("%s: no ExtGState dictionary %s" % (name, key))
+        for d in found:
+            for k, v in d.items():
+                try:
+                    d[k] = float(v)
+                except ValueError:
+                    pass
+            if d != EXTGSTATE:
+                ng(
+                    "%s: the ExtGState %s is << %s >>"
+                    % (name, key, " ".join("%s %s" % kv for kv in sorted(d.items())))
+                )
+
+
 def main(argv):
     check, args = argv[1], argv[2:]
     if check == "wrapped":
@@ -356,6 +422,8 @@ def main(argv):
         check_content(args[0], args[1])
     elif check == "cases":
         check_cases(*args)
+    elif check == "extgstate":
+        check_extgstate(args[0])
     else:
         ng("unknown check " + check)
 
