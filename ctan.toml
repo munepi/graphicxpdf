@@ -23,7 +23,8 @@ from the initial graphics state.  The key <code>resetgstate</code>
 (<code>true</code>, <code>full</code> or <code>false</code>) chooses
 what is set back: the parameters that have operators (line width, cap,
 join, dash, colours, text state), in addition those of an ExtGState
-dictionary (opacity, blend mode, overprint), or nothing.  The output
+dictionary (opacity, blend mode, overprint; still provisional), or
+nothing.  The output
 for bitmap images is not changed.  The package also makes
 <code>.ai</code> a file extension of PDF files for pdfTeX and LuaTeX.
 </p>

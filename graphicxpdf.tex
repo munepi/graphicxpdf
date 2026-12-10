@@ -188,8 +188,15 @@ transparency group, so that such an opacity applies to the page as a
 whole.\footnote{Inside a transparency group, the blend mode, the
   opacity and the soft mask start with their initial values, and the
   result of the group is painted with the ones of its surroundings:
-  \pdfref{section 7.5.5}{11.6.6}.})  Use \key{full} where an opacity, a blend mode or an overprint
-mode of the surrounding material must not reach the included file.
+  \pdfref{section 7.5.5}{11.6.6}.})  Use \key{full} where an opacity,
+a blend mode or an overprint mode of the surrounding material must not
+reach the included file.
+
+\key{full} is provisional in this version.  It is implemented for all
+four drivers, but of its parameters only the opacity of fills and the
+blend mode are covered by the tests that compare the rendered pages;
+for the others, only the output is checked.  Its tests, and possibly
+the way it is done, are the subject of the next versions.
 
 \paragraph{The driver}
 The driver is the one of \pkg{graphicx}.  The package also takes the
@@ -344,7 +351,9 @@ file sets its graphics state itself.  The pages are rendered with
 \section{History}
 
 \begin{description}
-\item[v0.1 (2026/12/08)] First version.
+\item[v0.1 (2026/12/08)] First version: the parameters of the
+  graphics state that have operators are set back
+  (\key{resetgstate=true}).  \key{resetgstate=full} is provisional.
 \end{description}
 
 \section{License}

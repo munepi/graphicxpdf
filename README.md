@@ -69,6 +69,8 @@ It can be given as an option of the package, with `\graphicxpdfsetup` for what f
 
 `full` is not the default: an opacity that is set around `\includegraphics` on purpose, as in `{\transparent{0.5}\includegraphics{example.pdf}}`, would no longer apply to a PDF file, while it still applies to a bitmap image.
 
+`full` is provisional in this version. It is implemented for all four drivers, but of its parameters only the opacity of fills and the blend mode are covered by the tests that compare the rendered pages; for the others, only the output is checked. Its tests, and possibly the way it is done, are the subject of the next versions.
+
 The driver is the one of graphicx. The package also takes the options `pdftex`, `luatex`, `dvipdfmx` and `xetex`; they are only looked at if the driver file of graphicx is not one of these four.
 
 ## How it works
