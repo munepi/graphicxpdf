@@ -214,6 +214,18 @@ unless \texttt{/SA false} is set, although the initial value is
 lines of an included file that does not set \texttt{/SA} itself are
 therefore rendered without stroke adjustment there.
 
+One limitation is known, with pdf\TeX{} and Lua\TeX: the PDF renderer
+of macOS (Preview; seen with macOS 27.2.1) may not draw an included
+file that uses a soft mask, such as a fading of Ti\emph{k}Z.  The
+coordinate system of a soft mask is the one at the time of
+\texttt{gs} (\pdfref{section 7.5.4}{11.6.5.2}), but in a form XObject
+that is not a transparency group, that renderer places the mask as if
+the transformation to the place of the form applied twice.  With
+\key{full}, these engines put the included page into such a form
+(section~\ref{sec:how}).  Poppler and Ghostscript draw the file, and
+so does the renderer of macOS with \key{resetgstate=true} and with
+dvipdfmx.
+
 \paragraph{The driver}
 The driver is the one of \pkg{graphicx}.  The package also takes the
 options \key{pdftex}, \key{luatex}, \key{dvipdfmx} and \key{xetex};
@@ -221,6 +233,7 @@ they are only looked at if the driver file of \pkg{graphicx} is not
 one of these four.
 
 \section{How it works}
+\label{sec:how}
 
 The package wraps \cs{Ginclude@pdf}, the macro of the graphics driver
 that includes a file of the type \texttt{pdf}.  \cs{Gin@setfile} of

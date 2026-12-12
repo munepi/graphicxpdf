@@ -74,6 +74,8 @@ It can be given as an option of the package, with `\graphicxpdfsetup` for what f
 
 One difference is known: Ghostscript strokes with stroke adjustment unless `/SA false` is set, although the initial value is `false` (PDF Reference, table 4.2). With `full`, thin lines of an included file that does not set `/SA` itself are therefore rendered without stroke adjustment there.
 
+One limitation is known, with pdfTeX and LuaTeX: the PDF renderer of macOS (Preview; seen with macOS 27.2.1) may not draw an included file that uses a soft mask, such as a fading of TikZ. The coordinate system of a soft mask is the one at the time of `gs` (PDF Reference, 7.5.4; ISO 32000-1, 11.6.5.2), but in a form XObject that is not a transparency group, that renderer places the mask as if the transformation to the place of the form applied twice. With `full`, these engines put the included page into such a form (see "How it works"). Poppler and Ghostscript draw the file, and so does the renderer of macOS with `resetgstate=true` and with dvipdfmx.
+
 The driver is the one of graphicx. The package also takes the options `pdftex`, `luatex`, `dvipdfmx` and `xetex`; they are only looked at if the driver file of graphicx is not one of these four.
 
 ## How it works

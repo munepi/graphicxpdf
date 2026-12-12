@@ -59,6 +59,10 @@
 %%   It is provisional in this version.  The tests that compare the
 %%   rendered pages cover its parameters but stroke adjustment and
 %%   alpha source (and the stroking alpha with XeTeX only).
+%%   A known limitation with pdfTeX and LuaTeX: the PDF renderer of
+%%   macOS (seen with 27.2.1) misplaces a soft mask that is set in a
+%%   form XObject that is not a transparency group, as the form below
+%%   is; an included file that uses a soft mask may vanish there.
 %%   The page resources are not touched for it:
 %%     dvipdfmx, XeTeX   the specials pdf:bxgstate and pdf:exgstate;
 %%     pdfTeX, LuaTeX    the included page is put into one more form
