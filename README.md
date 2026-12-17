@@ -70,7 +70,7 @@ It can be given as an option of the package, with `\graphicxpdfsetup` for what f
 
 `full` is not the default: an opacity that is set around `\includegraphics` on purpose, as in `{\transparent{0.5}\includegraphics{example.pdf}}`, would no longer apply to a PDF file, while it still applies to a bitmap image.
 
-`full` is provisional in this version. It is implemented for all four drivers, and the way it is done may change. Of its parameters, the tests that compare the rendered pages cover the nonstroking alpha, the blend mode, the soft mask, overprint and text knockout, and the stroking alpha with XeTeX (it does not apply to a transparency group, which is what the other drivers make of an included page); for stroke adjustment and the alpha source, only the output is checked (see "Testing").
+`full` is implemented for all four drivers; the way it is done (see "How it works") may change in a later version. Of its parameters, the tests that compare the rendered pages cover the nonstroking alpha, the blend mode, the soft mask, overprint and text knockout, and the stroking alpha with XeTeX (it does not apply to a transparency group, which is what the other drivers make of an included page); for stroke adjustment and the alpha source, only the output is checked (see "Testing").
 
 One difference is known: Ghostscript strokes with stroke adjustment unless `/SA false` is set, although the initial value is `false` (PDF Reference, table 4.2). With `full`, thin lines of an included file that does not set `/SA` itself are therefore rendered without stroke adjustment there.
 

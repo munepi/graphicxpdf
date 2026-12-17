@@ -13,7 +13,7 @@
 \usepackage{tcolorbox}
 \usepackage{booktabs}
 \usepackage[colorlinks, allcolors=blue!50!black]{hyperref}
-\newcommand*\gfxpdfversion{v0.1 (2026/12/08)}
+\newcommand*\gfxpdfversion{v0.2 (2026/12/17)}
 \newcommand*\cs[1]{\texttt{\char`\\#1}}
 \newcommand*\pkg[1]{\textsf{#1}}
 \newcommand*\key[1]{\texttt{#1}}
@@ -199,8 +199,8 @@ whole.\footnote{Inside a transparency group, the blend mode, the
 a blend mode or an overprint mode of the surrounding material must not
 reach the included file.
 
-\key{full} is provisional in this version.  It is implemented for all
-four drivers, and the way it is done may change.  Of its parameters,
+\key{full} is implemented for all four drivers; the way it is done
+(section~\ref{sec:how}) may change in a later version.  Of its parameters,
 the tests that compare the rendered pages cover the nonstroking alpha,
 the blend mode, the soft mask, overprint and text knockout, and the
 stroking alpha with Xe\TeX{} (it does not apply to a transparency
@@ -425,6 +425,13 @@ preview of the viewer.
 \section{History}
 
 \begin{description}
+\item[v0.2 (2026/12/17)] The parameters of the ExtGState dictionary:
+  \key{resetgstate=full} is no longer provisional, and sets text
+  knockout back as well (\texttt{/TK true}).  New tests with one
+  parameter of the graphics state on each page, and \texttt{make
+  gallery}, which shows their pages side by side.  A limitation with
+  the PDF renderer of macOS is documented.  The output of
+  \key{resetgstate=true} has not changed.
 \item[v0.1 (2026/12/08)] First version: the parameters of the
   graphics state that have operators are set back
   (\key{resetgstate=true}).  \key{resetgstate=full} is provisional.

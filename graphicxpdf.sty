@@ -56,9 +56,9 @@
 %%   and as a key of \includegraphics.
 %%   "full" is not the default: an opacity that is set around
 %%   \includegraphics on purpose would no longer apply to a PDF file.
-%%   It is provisional in this version.  The tests that compare the
-%%   rendered pages cover its parameters but stroke adjustment and
-%%   alpha source (and the stroking alpha with XeTeX only).
+%%   The tests that compare the rendered pages cover its parameters
+%%   but stroke adjustment and alpha source (and the stroking alpha
+%%   with XeTeX only).  The way it is done may change.
 %%   A known limitation with pdfTeX and LuaTeX: the PDF renderer of
 %%   macOS (seen with 27.2.1) misplaces a soft mask that is set in a
 %%   form XObject that is not a transparency group, as the form below
@@ -94,7 +94,7 @@
 %%
 \NeedsTeXFormat{LaTeX2e}[2025-11-01]
 \ProvidesExplPackage{graphicxpdf}
-  {2026/12/08}{0.1}{Include PDF files with graphicx from the initial graphics state}
+  {2026/12/17}{0.2}{Include PDF files with graphicx from the initial graphics state}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% 1. Messages
