@@ -8,6 +8,9 @@
 %%   \CLSOPT      the options of the class (dvipdfmx for latex, platex
 %%                and uplatex)
 %%   \GFXPDFopt   the options of graphicxpdf
+%%   \GFXPDFpm    the PDF management of LaTeX is used:
+%%                \DocumentMetadata is given, with the backend
+%%                dvipdfmx if this is the option of the class
 %%   \GFXPDFoff   graphicxpdf is not loaded: the document as it is
 %%                without the package.  The key resetgstate and
 %%                \graphicxpdfsetup are defined to do nothing.
@@ -28,6 +31,14 @@
 %% number would be drawn with the changed graphics state as well.
 \ifdefined\CLSOPT\else\def\CLSOPT{}\fi
 \ifdefined\GFXPDFopt\else\def\GFXPDFopt{}\fi
+\ifdefined\GFXPDFpm
+  \def\GFXPDFtemp{dvipdfmx}%
+  \ifx\CLSOPT\GFXPDFtemp
+    \DocumentMetadata{backend=dvipdfmx}
+  \else
+    \DocumentMetadata{}
+  \fi
+\fi
 \expandafter\documentclass\expandafter[\CLSOPT]{article}
 \usepackage{iftex}
 \usepackage{graphicx}

@@ -73,6 +73,11 @@ sample-lines.pdf: make-samples.py
 ##    parameters were seen in which renderer, and which were not.
 ##  * test-opacity, test-extgstate: the ExtGState of resetgstate=full
 ##    has the entries that it is meant to have (check "extgstate")
+##  * test-opacity, test-extgstate with the PDF management of LaTeX
+##    (\GFXPDFpm: \DocumentMetadata): the same with resetgstate=full,
+##    and the ExtGState is set right after the operators in the
+##    content streams of the pages, with no form made for it
+##    (check "wrapped ... page")
 ##  * test-keys, test-pdfpages: the pages look the same with
 ##    graphicxpdf (resetgstate=true and full) as without it
 ##  * test-image, test-false: the content streams of the pages are the
@@ -92,9 +97,10 @@ ERRORS := \
 ## run <jobname> <definitions> <file>: compile <file>.tex with $$eng
 ## as <jobname> (+ (x)dvipdfmx) and check for errors and warnings.
 ## check <arguments>: test-check.py
-## cases <file>: compile <file>.tex (test-params or test-extgstate)
-## with $$eng as it is, as the reference and without the package;
-## test-extgstate with resetgstate=true as well.
+## cases <file> [pm]: compile <file>.tex (test-params or
+## test-extgstate) with $$eng as it is, as the reference and without
+## the package; test-extgstate with resetgstate=true as well.  With
+## "pm", the PDF management is used (<file>-$$eng-pm...).
 SETUP = \
   $(if $(TEXBIN),export PATH="$(TEXBIN):$$PATH";) \
   echo "== `pdflatex --version | head -1`"; \
@@ -124,13 +130,15 @@ SETUP = \
   }; \
   check () { $(PYTHON) test-check.py "$$@" || exit 1; }; \
   off='\def\GFXPDFoff{}'; ref='\def\GFXPDFoff{}\def\GFXPDFref{}'; \
+  pm='\def\GFXPDFpm{}'; \
   cases () { \
-    t=$$1-$$eng; \
-    run $$t '' $$1; \
-    run $$t-ref "$$ref" $$1; \
-    run $$t-off "$$off" $$1; \
+    p=; t=$$1-$$eng; \
+    if [ "$$2" = pm ]; then p="$$pm"; t=$$t-pm; fi; \
+    run $$t "$$p" $$1; \
+    run $$t-ref "$$p$$ref" $$1; \
+    run $$t-off "$$p$$off" $$1; \
     if [ $$1 = test-extgstate ]; then \
-      run $$t-true '\def\GFXPDFreset{true}' $$1; \
+      run $$t-true "$$p"'\def\GFXPDFreset{true}' $$1; \
     fi; \
   }
 
@@ -173,6 +181,21 @@ test: sample-lines.pdf
 	  cases test-extgstate; \
 	  check wrapped 10 $$t.pdf full; \
 	  check wrapped 10 $$t-true.pdf; \
+	  check wrapped 0 $$t-off.pdf; \
+	  check extgstate $$t.pdf; \
+	  check cases $$t.cases $$t-ref.pdf $$t-off.pdf $$t.pdf $$t-true.pdf; \
+	  t=test-opacity-$$eng-pm; \
+	  echo "== $$eng test-opacity (PDF management)"; \
+	  run $$t "$$pm" test-opacity; \
+	  run $$t-ref "$$pm$$ref" test-opacity; \
+	  run $$t-off "$$pm$$off" test-opacity; \
+	  check wrapped 7 $$t.pdf page; \
+	  check same $$t.pdf $$t-ref.pdf; \
+	  check differ $$t-off.pdf $$t-ref.pdf; \
+	  check extgstate $$t.pdf; \
+	  echo "== $$eng test-extgstate (PDF management)"; \
+	  cases test-extgstate pm; \
+	  check wrapped 10 $$t.pdf page; \
 	  check wrapped 0 $$t-off.pdf; \
 	  check extgstate $$t.pdf; \
 	  check cases $$t.cases $$t-ref.pdf $$t-off.pdf $$t.pdf $$t-true.pdf; \

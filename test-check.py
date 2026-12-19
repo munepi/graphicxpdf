@@ -6,12 +6,15 @@
 #
 # Usage: python3 test-check.py <check> <arguments>
 #
-#   wrapped <count> <a.pdf> [full]
+#   wrapped <count> <a.pdf> [full|page]
 #       The content streams of the pages of <a.pdf> have <count> times
 #           q <the initial graphics state> ... Do ... Q
 #       where Q is the one that belongs to q.  With "full", an
 #       ExtGState is set in each of them as well (dvipdfmx: "gs"
 #       inside q ... Q; pdfTeX, LuaTeX: "/GfxPdfGS gs" in a form).
+#       With "page", it is set right after the operators in each of
+#       them, and "/GfxPdfGS gs" is in no other stream (no form is
+#       made for it).
 #   tagged <a.pdf>
 #       As "wrapped", and each q ... Q is inside BDC ... EMC.
 #   same <a.pdf> <b.pdf>
@@ -142,9 +145,14 @@ def blocks(toks):
     return found
 
 
-def check_wrapped(count, name, full=False, tagged=False):
+def check_wrapped(count, name, full=False, tagged=False, page_level=False):
     data = qdf(name)
     total = 0
+    n = len(OPERATORS)
+    if page_level:
+        contents = page_contents(data)
+        if data.count(b"/GfxPdfGS gs") != sum(c.count(b"/GfxPdfGS gs") for c in contents):
+            ng("%s: /GfxPdfGS gs outside the content streams of the pages" % name)
     for page, stream in enumerate(page_contents(data), 1):
         toks = tokens(stream)
         for start, end in blocks(toks):
@@ -154,6 +162,8 @@ def check_wrapped(count, name, full=False, tagged=False):
                 ng("%s, page %d: no Do inside q ... Q" % (name, page))
             if full and "gs" not in inside and b"/GfxPdfGS gs" not in data:
                 ng("%s, page %d: no ExtGState is set" % (name, page))
+            if page_level and toks[start + n + 2 : start + n + 3] != ["gs"]:
+                ng("%s, page %d: no ExtGState is set after the operators" % (name, page))
             if tagged:
                 before = toks[:start]
                 if before.count("BDC") + before.count("BMC") <= before.count("EMC"):
@@ -386,7 +396,7 @@ def check_extgstate(name):
         for start, _ in blocks(toks):
             if toks[start + n + 2 : start + n + 3] == ["gs"]:
                 names.add(toks[start + n + 1])
-    # pdfTeX, LuaTeX: /GfxPdfGS in a form
+    # pdfTeX, LuaTeX without the PDF management: /GfxPdfGS in a form
     if not names and b"/GfxPdfGS gs" in data:
         names.add("/GfxPdfGS")
     if not names:
@@ -411,7 +421,12 @@ def check_extgstate(name):
 def main(argv):
     check, args = argv[1], argv[2:]
     if check == "wrapped":
-        check_wrapped(int(args[0]), args[1], full=args[2:] == ["full"])
+        check_wrapped(
+            int(args[0]),
+            args[1],
+            full=args[2:] == ["full"],
+            page_level=args[2:] == ["page"],
+        )
     elif check == "tagged":
         check_wrapped(None, args[0], tagged=True)
     elif check == "same":

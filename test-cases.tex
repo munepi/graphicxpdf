@@ -56,7 +56,8 @@
   \newcommand\GFXPDFnogroup[1]{none}
 \fi
 %% \GFXPDF@setgs{<entries>}: the ExtGState is put in the resources of
-%% the page (pdfTeX, LuaTeX: of all pages) as /GfxLeak<number>
+%% the page (pdfTeX, LuaTeX: of all pages) as /GfxLeak<number>.  With
+%% the PDF management (\GFXPDFpm), the resources are in its hands.
 \ifpdf
   \ifluatex
     \protected\def\GFXPDFhere#1{\pdfextension literal{#1}}
@@ -89,6 +90,16 @@
     \global\advance\GFXPDF@objects 1
     \special{pdf:put @resources
       << /ExtGState << /GfxLeak\the\GFXPDF@objects\space << #1 >> >> >>}%
+    \GFXPDFhere{/GfxLeak\the\GFXPDF@objects\space gs}}
+\fi
+\ifdefined\GFXPDFpm
+  \ExplSyntaxOn
+  \cs_set_eq:NN \GFXPDF@addgs \pdfmanagement_add:nee
+  \ExplSyntaxOff
+  \def\GFXPDF@setgs#1{%
+    \global\advance\GFXPDF@objects 1
+    \GFXPDF@addgs{Page/Resources/ExtGState}%
+      {GfxLeak\the\GFXPDF@objects}{<< #1 >>}%
     \GFXPDFhere{/GfxLeak\the\GFXPDF@objects\space gs}}
 \fi
 \ifdefined\GFXPDFref
