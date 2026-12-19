@@ -59,15 +59,22 @@
 %%   The tests that compare the rendered pages cover its parameters
 %%   but stroke adjustment and alpha source (and the stroking alpha
 %%   with XeTeX only).  The way it is done may change.
-%%   A known limitation with pdfTeX and LuaTeX: the PDF renderer of
-%%   macOS (seen with 27.2.1) misplaces a soft mask that is set in a
-%%   form XObject that is not a transparency group, as the form below
-%%   is; an included file that uses a soft mask may vanish there.
-%%   The page resources are not touched for it:
-%%     dvipdfmx, XeTeX   the specials pdf:bxgstate and pdf:exgstate;
-%%     pdfTeX, LuaTeX    the included page is put into one more form
-%%                       XObject that has the ExtGState dictionary in
-%%                       its own resources.
+%%   The ExtGState dictionary is a named resource:
+%%     dvipdfmx, XeTeX   the specials pdf:bxgstate and pdf:exgstate
+%%                       (the driver puts it into the resources);
+%%     pdfTeX, LuaTeX    with the PDF management of LaTeX
+%%                       (\DocumentMetadata), it is put into the
+%%                       resources of the pages with
+%%                       \pdfmanagement_add:nnn and set with "gs"
+%%                       after the operators;
+%%                       without the PDF management, the page
+%%                       resources are not touched: the included page
+%%                       is put into one more form XObject that has
+%%                       the dictionary in its own resources.
+%%   A known limitation of that form: the PDF renderer of macOS (seen
+%%   with 27.2.1) misplaces a soft mask that is set in a form XObject
+%%   that is not a transparency group, as that form is; an included
+%%   file that uses a soft mask may vanish there.
 %%   It also makes .ai and .AI (Adobe Illustrator, PDF compatible)
 %%   file extensions of the type pdf for pdftex and luatex, as they
 %%   are for dvipdfmx and xetex.
@@ -89,8 +96,8 @@
 %% Internal macros of graphics/graphics-def that are redefined or
 %% wrapped
 %%   \Ginclude@pdf, \Gin@rule@.ai and \Gin@rule@.AI (if they are
-%%   not defined) and, locally with resetgstate=full (pdftex, luatex),
-%%   \Ginclude@@pdftex.
+%%   not defined) and, locally with resetgstate=full (pdftex, luatex,
+%%   without the PDF management), \Ginclude@@pdftex.
 %%
 \NeedsTeXFormat{LaTeX2e}[2025-11-01]
 \ProvidesExplPackage{graphicxpdf}
@@ -125,6 +132,7 @@
 \tl_new:N  \l__gfxpdf_image_tl
 \tl_new:N  \l__gfxpdf_xform_tl
 \prop_new:N \g__gfxpdf_xform_prop
+\bool_new:N \g__gfxpdf_resource_bool
 \box_new:N \l__gfxpdf_image_box
 \box_new:N \l__gfxpdf_wrap_box
 
@@ -312,43 +320,70 @@
             \tex_hss:D
           }
       }
-    %% resetgstate=full: \Ginclude@pdf of pdftex.def and of luatex.def
-    %% is
-    %%   \Ginclude@@pdftex{\pdfrefximage <n>}
-    %% (\useimageresource <n>), which scales, shifts and clips the
-    %% image.  Here the image itself, at its natural size, is put
-    %% into a form XObject with the ExtGState dictionary in its
-    %% resources: one form for each image, kept for the next time.
-    %% The page resources are not touched.
-    %% (\tex_pdfxform:D, \tex_pdfrefxform:D and \tex_pdflastxform:D
-    %% are \saveboxresource, \useboxresource and
-    %% \lastsavedboxresourceindex with LuaTeX.)
-    \cs_new_protected:Npn \__gfxpdf_full:
+    %% resetgstate=full: \__gfxpdf_full: is used in front of the
+    %% included page, which follows the operators in the output.
+    \IfPDFManagementActiveTF
       {
-        \cs_set_eq:NN \__gfxpdf_orig_inner:n \Ginclude@@pdftex
-        \cs_set:Npn \Ginclude@@pdftex ##1
-          { \__gfxpdf_orig_inner:n { \__gfxpdf_image:n {##1} } }
-      }
-    \cs_new_protected:Npn \__gfxpdf_image:n #1
-      {
-        \tl_set:Ne \l__gfxpdf_image_tl {#1}
-        \prop_get:NVNF \g__gfxpdf_xform_prop \l__gfxpdf_image_tl
-          \l__gfxpdf_xform_tl
+        %% With the PDF management of LaTeX (\DocumentMetadata), the
+        %% resources of the pages are in its hands: the dictionary is
+        %% given to it at the first use, and "/GfxPdfGS gs" is written
+        %% after the operators.  The forms that are made with
+        %% \pdfxform_new:nnn, and those of PGF, have these resources
+        %% as well.
+        \cs_new_protected:Npn \__gfxpdf_full:
           {
-            \tex_setbox:D \l__gfxpdf_image_box \tex_hbox:D
+            \bool_if:NF \g__gfxpdf_resource_bool
               {
-                \__gfxpdf_literal:n { /GfxPdfGS~gs }
-                \l__gfxpdf_image_tl
+                \bool_gset_true:N \g__gfxpdf_resource_bool
+                \exp_args:NnnV \pdfmanagement_add:nnn
+                  { Page / Resources / ExtGState } { GfxPdfGS }
+                  \c__gfxpdf_extgstate_tl
               }
-            \tex_pdfxform:D
-              resources { /ExtGState~<<~/GfxPdfGS~\c__gfxpdf_extgstate_tl~>> }
-              \l__gfxpdf_image_box
-            \tl_set:Ne \l__gfxpdf_xform_tl
-              { \tex_pdfrefxform:D \tex_the:D \tex_pdflastxform:D }
-            \prop_gput:NVV \g__gfxpdf_xform_prop
-              \l__gfxpdf_image_tl \l__gfxpdf_xform_tl
+            \__gfxpdf_literal:n { /GfxPdfGS~gs }
           }
-        \l__gfxpdf_xform_tl
+      }
+      {
+        %% Without the PDF management, the page resources are not
+        %% touched: there is no way to add to them that other
+        %% packages would know of.  \Ginclude@pdf of pdftex.def and
+        %% of luatex.def is
+        %%   \Ginclude@@pdftex{\pdfrefximage <n>}
+        %% (\useimageresource <n>), which scales, shifts and clips
+        %% the image.  Here the image itself, at its natural size, is
+        %% put into a form XObject with the ExtGState dictionary in
+        %% its resources: one form for each image, kept for the next
+        %% time.
+        %% (\tex_pdfxform:D, \tex_pdfrefxform:D and
+        %% \tex_pdflastxform:D are \saveboxresource, \useboxresource
+        %% and \lastsavedboxresourceindex with LuaTeX.)
+        \cs_new_protected:Npn \__gfxpdf_full:
+          {
+            \cs_set_eq:NN \__gfxpdf_orig_inner:n \Ginclude@@pdftex
+            \cs_set:Npn \Ginclude@@pdftex ##1
+              { \__gfxpdf_orig_inner:n { \__gfxpdf_image:n {##1} } }
+          }
+        \cs_new_protected:Npn \__gfxpdf_image:n #1
+          {
+            \tl_set:Ne \l__gfxpdf_image_tl {#1}
+            \prop_get:NVNF \g__gfxpdf_xform_prop \l__gfxpdf_image_tl
+              \l__gfxpdf_xform_tl
+              {
+                \tex_setbox:D \l__gfxpdf_image_box \tex_hbox:D
+                  {
+                    \__gfxpdf_literal:n { /GfxPdfGS~gs }
+                    \l__gfxpdf_image_tl
+                  }
+                \tex_pdfxform:D
+                  resources
+                    { /ExtGState~<<~/GfxPdfGS~\c__gfxpdf_extgstate_tl~>> }
+                  \l__gfxpdf_image_box
+                \tl_set:Ne \l__gfxpdf_xform_tl
+                  { \tex_pdfrefxform:D \tex_the:D \tex_pdflastxform:D }
+                \prop_gput:NVV \g__gfxpdf_xform_prop
+                  \l__gfxpdf_image_tl \l__gfxpdf_xform_tl
+              }
+            \l__gfxpdf_xform_tl
+          }
       }
   }
 
