@@ -74,7 +74,7 @@ It can be given as an option of the package, with `\graphicxpdfsetup` for what f
 
 One difference is known: Ghostscript strokes with stroke adjustment unless `/SA false` is set, although the initial value is `false` (PDF Reference, table 4.2). With `full`, thin lines of an included file that does not set `/SA` itself are therefore rendered without stroke adjustment there.
 
-One limitation is known, with pdfTeX and LuaTeX: the PDF renderer of macOS (Preview; seen with macOS 27.2.1) may not draw an included file that uses a soft mask, such as a fading of TikZ. The coordinate system of a soft mask is the one at the time of `gs` (PDF Reference, 7.5.4; ISO 32000-1, 11.6.5.2), but in a form XObject that is not a transparency group, that renderer places the mask as if the transformation to the place of the form applied twice. With `full`, these engines put the included page into such a form (see "How it works"). Poppler and Ghostscript draw the file, and so does the renderer of macOS with `resetgstate=true` and with dvipdfmx.
+One limitation is known, with pdfTeX and LuaTeX without the PDF management of LaTeX (`\DocumentMetadata`): the PDF renderer of macOS (Preview; seen with macOS 27.2.1) may not draw an included file that uses a soft mask, such as a fading of TikZ. The coordinate system of a soft mask is the one at the time of `gs` (PDF Reference, 7.5.4; ISO 32000-1, 11.6.5.2), but in a form XObject that is not a transparency group, that renderer places the mask as if the transformation to the place of the form applied twice. Without the PDF management, `full` puts the included page into such a form with these engines (see "How it works"). Poppler and Ghostscript draw the file, and so does the renderer of macOS with `resetgstate=true`, with dvipdfmx, and with the PDF management.
 
 The driver is the one of graphicx. The package also takes the options `pdftex`, `luatex`, `dvipdfmx` and `xetex`; they are only looked at if the driver file of graphicx is not one of these four.
 
@@ -83,9 +83,11 @@ The driver is the one of graphicx. The package also takes the options `pdftex`, 
 The package wraps `\Ginclude@pdf`, the macro of the graphics driver that includes a PDF file. `\Ginclude@png`, `\Ginclude@jpg` and `\Ginclude@bmp` are other macros and are not touched.
 
 * **dvipdfmx, XeTeX:** `\special{pdf:code q ...}` in front of the inclusion and `\special{pdf:code Q}` after it, in the same `\hbox`. With `resetgstate=full`, the specials `pdf:bxgstate` and `pdf:exgstate` are put around the inclusion as well: (x)dvipdfmx writes `/DPX_GS<n> gs` and puts the ExtGState dictionary into the resources of the page.
-* **pdfTeX, LuaTeX:** `q` and `Q` are written by `\pdfsave` and `\pdfrestore` at the same place, with the included page to the right of that place. These engines move the origin with `cm` operators that add up; a `Q` at another place than its `q` would leave them with a wrong origin. With `resetgstate=full`, the included page (at its natural size) is put into one more form XObject that has the ExtGState dictionary in its own resources and starts with `/GfxPdfGS gs`. There is one such form for each included page, however often it is used.
+* **pdfTeX, LuaTeX:** `q` and `Q` are written by `\pdfsave` and `\pdfrestore` at the same place, with the included page to the right of that place. These engines move the origin with `cm` operators that add up; a `Q` at another place than its `q` would leave them with a wrong origin. With `resetgstate=full`, the ExtGState dictionary has to be a named resource:
+  * With the PDF management of LaTeX (`\DocumentMetadata`), the dictionary is given to it at the first use (`\pdfmanagement_add:nnn`, `Page/Resources/ExtGState`), and `/GfxPdfGS gs` follows the operators: `q <operators> /GfxPdfGS gs ... Do ... Q`.
+  * Without it, the included page (at its natural size) is put into one more form XObject that has the dictionary in its own resources and starts with `/GfxPdfGS gs`. There is one such form for each included page, however often it is used.
 
-The resources of the pages are not touched by the package, so it does not get in the way of packages that manage them (pgf, transparent, the PDF management of LaTeX).
+Without the PDF management, the resources of the pages are not touched by the package, so it does not get in the way of packages that set them (pgf, transparent). With it, the resources are those of the PDF management. The forms of `\pdfxform_new:nnn` and those of PGF have them; a form XObject that other code makes with the primitive of the engine (`\pdfxform`, `\saveboxresource`) and without these resources does not have the dictionary, so `resetgstate=full` cannot be used inside such a form.
 
 ## Limitations
 
@@ -96,15 +98,16 @@ The resources of the pages are not touched by the package, so it does not get in
 
 ## Testing
 
-`make test` compiles every test with pdfLaTeX, LuaLaTeX, XeLaTeX, upLaTeX and LaTeX (+ dvipdfmx), and checks the PDF files with `test-check.py`. It needs `python3`, `qpdf` and `pdftoppm`; Ghostscript (`gs`) is used if it is there. `make test TEXBIN=<directory of the binaries>` runs the tests with another TeX Live than the one in `PATH`, `make test ENGINES="pdflatex lualatex"` with some of the engines.
+`make test` compiles every test with pdfLaTeX, LuaLaTeX, XeLaTeX, upLaTeX and LaTeX (+ dvipdfmx), and checks the PDF files with `test-check.py`. It needs `python3`, `qpdf` (11 or later) and `pdftoppm`; Ghostscript (`gs`) is used if it is there. `make test TEXBIN=<directory of the binaries>` runs the tests with another TeX Live than the one in `PATH`, `make test ENGINES="pdflatex lualatex"` with some of the engines.
 
 A test file is compiled as it is, without the package (`\GFXPDFoff`) and as the reference (`\GFXPDFref`: nothing is set around `\includegraphics`, or the included file sets its graphics state itself); see `test-common.tex`. The checks are:
 
-* `wrapped`: the content streams of the pages have the expected number of `q <the initial graphics state> ... Do ... Q`, where `Q` is the one that belongs to `q`.
+* `wrapped`: the content streams of the pages have the expected number of `q <the initial graphics state> ... Do ... Q`, where `Q` is the one that belongs to `q`. With the PDF management, the ExtGState of `resetgstate=full` is set right after the operators, and no form is made for it.
 * `same`, `differ`: the pages of two PDF files look the same, or do not (rendered with `pdftoppm`).
 * `content`: the content streams of the pages of two PDF files are the same.
 * `cases`: for the tests with one parameter on each page (`test-params.tex`, `test-extgstate.tex`; see `test-cases.tex`), page by page: with the package the page looks like the reference, and without it the page does not, in the renderer that shows the change. The check writes which parameters it has seen in which renderer, and which it has not.
 * `extgstate`: the ExtGState dictionary of `resetgstate=full` has the entries that it is meant to have.
+* `resources`: each name that is set with `gs` is in the ExtGState resources of its page or form XObject.
 * No error, no warning of graphicxpdf and no warning of (x)dvipdfmx in any test.
 
 | Test | Engines | What it covers |
@@ -112,9 +115,9 @@ A test file is compiled as it is, without the package (`\GFXPDFoff`) and as the 
 | `test-basic.tex` | all | `sample-lines.pdf` (a line of 1bp without `w`) outside and inside a tcolorbox: with the package the pages look like the reference; without it they do not |
 | `test-leak.tex` | all | line width, cap, join, miter limit, dash, colours and text state set in front of `\includegraphics`, also in a tcolorbox and with `angle` and `scale`: as `test-basic.tex` |
 | `test-ai.tex` | all | the extension `.ai` |
-| `test-opacity.tex` | all | an opacity and a blend mode set around `\includegraphics` with TikZ: with `resetgstate=full` the pages look like the reference; with `resetgstate=true` they look as without the package |
+| `test-opacity.tex` | all | an opacity and a blend mode set around `\includegraphics` with TikZ: with `resetgstate=full` the pages look like the reference; with `resetgstate=true` they look as without the package. Also with the PDF management (`\GFXPDFpm`) |
 | `test-params.tex` | all | the 15 parameters that have operators, one on each page |
-| `test-extgstate.tex` | all | the 10 parameters of the ExtGState dictionary of `resetgstate=full`, one on each page: with `full` the page looks like the reference; with `true` it looks as without the package |
+| `test-extgstate.tex` | all | the 10 parameters of the ExtGState dictionary of `resetgstate=full`, one on each page: with `full` the page looks like the reference; with `true` it looks as without the package. Also with the PDF management (`\GFXPDFpm`) |
 | `test-keys.tex` | all | `width`, `height`, `keepaspectratio`, `scale`, `angle`, `origin`, `trim`, `viewport`, `clip`, `page`, `pagebox`, `\includegraphics*`, `\scalebox`, `\rotatebox`: the pages look the same with the package (`true` and `full`) as without it |
 | `test-pdfpages.tex` | all | pdfpages: the pages are wrapped and look the same as without the package |
 | `test-image.tex` | all | PNG and JPEG: the content streams of the pages are the same as without the package |

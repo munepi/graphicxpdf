@@ -214,17 +214,18 @@ unless \texttt{/SA false} is set, although the initial value is
 lines of an included file that does not set \texttt{/SA} itself are
 therefore rendered without stroke adjustment there.
 
-One limitation is known, with pdf\TeX{} and Lua\TeX: the PDF renderer
-of macOS (Preview; seen with macOS 27.2.1) may not draw an included
+One limitation is known, with pdf\TeX{} and Lua\TeX{} without the PDF
+management of \LaTeX{} (\cs{DocumentMetadata}): the PDF renderer of
+macOS (Preview; seen with macOS 27.2.1) may not draw an included
 file that uses a soft mask, such as a fading of Ti\emph{k}Z.  The
 coordinate system of a soft mask is the one at the time of
 \texttt{gs} (\pdfref{section 7.5.4}{11.6.5.2}), but in a form XObject
 that is not a transparency group, that renderer places the mask as if
-the transformation to the place of the form applied twice.  With
-\key{full}, these engines put the included page into such a form
-(section~\ref{sec:how}).  Poppler and Ghostscript draw the file, and
-so does the renderer of macOS with \key{resetgstate=true} and with
-dvipdfmx.
+the transformation to the place of the form applied twice.  Without
+the PDF management, \key{full} puts the included page into such a
+form with these engines (section~\ref{sec:how}).  Poppler and
+Ghostscript draw the file, and so does the renderer of macOS with
+\key{resetgstate=true}, with dvipdfmx, and with the PDF management.
 
 \paragraph{The driver}
 The driver is the one of \pkg{graphicx}.  The package also takes the
@@ -266,7 +267,15 @@ page break.
   \cs{rotatebox} of the driver do.  The operators follow \texttt{q}
   with \cs{pdfliteral}\texttt{ page}.
 
-  With \key{resetgstate=full}, the included page itself (at its
+  With \key{resetgstate=full}, the ExtGState dictionary has to be a
+  named resource.  With the PDF management of \LaTeX{}
+  (\cs{DocumentMetadata}), the dictionary is given to it at the first
+  use (\cs{pdfmanagement\_add:nnn},
+  \texttt{Page/Resources/ExtGState}), and \texttt{/GfxPdfGS gs}
+  follows the operators: \texttt{q} \meta{operators}
+  \texttt{/GfxPdfGS gs} \dots{} \texttt{Do} \dots{} \texttt{Q}.
+
+  Without the PDF management, the included page itself (at its
   natural size, before it is scaled, shifted and clipped) is put into
   one more form XObject, which has the ExtGState dictionary in its own
   resources and starts with \texttt{/GfxPdfGS gs}.  There is one such
@@ -274,9 +283,15 @@ page break.
 \end{description}
 
 \noindent
-The resources of the pages are not touched by the package, so it does
-not get in the way of the packages that manage them (\pkg{pgf},
-\pkg{transparent}, the PDF management of \LaTeX).
+Without the PDF management, the resources of the pages are not
+touched by the package, so it does not get in the way of the packages
+that set them (\pkg{pgf}, \pkg{transparent}).  With it, the resources
+are those of the PDF management.  The forms of
+\cs{pdfxform\_new:nnn} and those of \pkg{pgf} have them; a form
+XObject that other code makes with the primitive of the engine
+(\cs{pdfxform}, \cs{saveboxresource}) and without these resources
+does not have the dictionary, so \key{resetgstate=full} cannot be
+used inside such a form.
 
 \pkg{pdfpages} includes the pages with \cs{includegraphics}, so they
 are wrapped as well.  With tagged PDF
@@ -339,7 +354,7 @@ around the box of the graphic: \texttt{q} \dots{} \texttt{Q} is inside
 \texttt{make test} compiles every test with pdf\LaTeX, Lua\LaTeX,
 Xe\LaTeX, up\LaTeX{} and \LaTeX{} (with dvipdfmx), and checks the PDF
 files with \texttt{test-check.py}.  It needs \texttt{python3},
-\texttt{qpdf} and \texttt{pdftoppm}; Ghostscript (\texttt{gs}) is used
+\texttt{qpdf} (11 or later) and \texttt{pdftoppm}; Ghostscript (\texttt{gs}) is used
 if it is there.
 \texttt{make test TEXBIN=}\meta{directory of the binaries} runs the
 tests with another \TeX~Live than the one in \texttt{PATH}.  The PDF
@@ -362,13 +377,18 @@ file sets its graphics state itself.  The pages are rendered with
   An opacity and a blend mode set around \cs{includegraphics} with
   Ti\emph{k}Z: with \key{resetgstate=full} the pages look like the
   reference, with \key{resetgstate=true} as without the package.
+  The test is run with the PDF management as well.
 \item[\texttt{test-params}, \texttt{test-extgstate}]
   One parameter of the graphics state on each page: the 15 that have
   operators, and the 10 of the ExtGState dictionary of
   \key{resetgstate=full}.  Page by page, the page looks like the
   reference with the package, and without it the page does not, in
   the renderer that shows the change (table~\ref{tab:shown}).  The
-  entries of the ExtGState dictionary are checked as well.
+  entries of the ExtGState dictionary are checked as well, and that
+  each name that is set with \texttt{gs} is in the resources of its
+  page or form XObject.  \texttt{test-extgstate} is run with the PDF
+  management as well: there the dictionary is set right after the
+  operators, and no form is made for it.
 \item[\texttt{test-keys}, \texttt{test-pdfpages}]
   The keys of \cs{includegraphics} (\key{width}, \key{height},
   \key{scale}, \key{angle}, \key{trim}, \key{viewport}, \key{clip},
