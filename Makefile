@@ -57,6 +57,8 @@ sample-lines.pdf: make-samples.py
 ##               the same
 ##      cases    page by page: see test-params and test-extgstate below
 ##      extgstate  the entries of the ExtGState of resetgstate=full
+##      resources  each name that is set with "gs" is in the ExtGState
+##               resources of its page or form XObject
 ##  * test-basic, test-leak, test-ai: with graphicxpdf the pages look
 ##    like the reference; without it they do not (so the test would
 ##    see a leak).  test-ai is not run without the package: pdftex.def
@@ -73,6 +75,8 @@ sample-lines.pdf: make-samples.py
 ##    parameters were seen in which renderer, and which were not.
 ##  * test-opacity, test-extgstate: the ExtGState of resetgstate=full
 ##    has the entries that it is meant to have (check "extgstate")
+##  * the files with resetgstate=full: each ExtGState that is set is
+##    in the resources of its page or form (check "resources")
 ##  * test-opacity, test-extgstate with the PDF management of LaTeX
 ##    (\GFXPDFpm: \DocumentMetadata): the same with resetgstate=full,
 ##    and the ExtGState is set right after the operators in the
@@ -172,6 +176,7 @@ test: sample-lines.pdf
 	  check same $$t-true.pdf $$t-off.pdf; \
 	  check differ $$t-off.pdf $$t-ref.pdf; \
 	  check extgstate $$t.pdf; \
+	  check resources $$t.pdf; \
 	  echo "== $$eng test-params"; \
 	  cases test-params; \
 	  check wrapped 15 $$t.pdf; \
@@ -183,6 +188,7 @@ test: sample-lines.pdf
 	  check wrapped 10 $$t-true.pdf; \
 	  check wrapped 0 $$t-off.pdf; \
 	  check extgstate $$t.pdf; \
+	  check resources $$t.pdf; \
 	  check cases $$t.cases $$t-ref.pdf $$t-off.pdf $$t.pdf $$t-true.pdf; \
 	  t=test-opacity-$$eng-pm; \
 	  echo "== $$eng test-opacity (PDF management)"; \
@@ -193,11 +199,13 @@ test: sample-lines.pdf
 	  check same $$t.pdf $$t-ref.pdf; \
 	  check differ $$t-off.pdf $$t-ref.pdf; \
 	  check extgstate $$t.pdf; \
+	  check resources $$t.pdf; \
 	  echo "== $$eng test-extgstate (PDF management)"; \
 	  cases test-extgstate pm; \
 	  check wrapped 10 $$t.pdf page; \
 	  check wrapped 0 $$t-off.pdf; \
 	  check extgstate $$t.pdf; \
+	  check resources $$t.pdf; \
 	  check cases $$t.cases $$t-ref.pdf $$t-off.pdf $$t.pdf $$t-true.pdf; \
 	  for c in keys:29 pdfpages:6; do \
 	    name=test-$${c%%:*}; count=$${c#*:}; t=$$name-$$eng; \
@@ -207,6 +215,7 @@ test: sample-lines.pdf
 	    run $$t-off "$$off" $$name; \
 	    check wrapped $$count $$t.pdf; \
 	    check wrapped $$count $$t-full.pdf full; \
+	    check resources $$t-full.pdf; \
 	    check same $$t.pdf $$t-off.pdf; \
 	    check same $$t-full.pdf $$t-off.pdf; \
 	  done; \

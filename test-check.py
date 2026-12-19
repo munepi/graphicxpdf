@@ -39,11 +39,18 @@
 #   extgstate <a.pdf>
 #       The ExtGState dictionaries that resetgstate=full sets are in
 #       <a.pdf> and have the entries of EXTGSTATE.
+#   resources <a.pdf>
+#       Each name that is set with "gs" in the content stream of a
+#       page or of a form XObject of <a.pdf> is in the ExtGState
+#       resources of that page or form.
 #
 # The exit status is 0 if the check passes; otherwise the reason is
-# written and the exit status is 1.  qpdf and pdftoppm are needed;
+# written and the exit status is 1.  qpdf (11 or later, for its JSON
+# output) and pdftoppm are needed;
 # Ghostscript (gs) is used if it is there.
+import base64
 import glob
+import json
 import os
 import re
 import shutil
@@ -418,6 +425,57 @@ def check_extgstate(name):
                 )
 
 
+def check_resources(name):
+    if not os.path.exists(name):
+        ng("no file " + name)
+    r = subprocess.run(
+        ["qpdf", "--json=2", "--json-stream-data=inline", "--decode-level=generalized", name],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    if r.returncode not in (0, 3):
+        ng("qpdf failed for %s: %s" % (name, r.stderr.decode("latin-1")))
+    objects = json.loads(r.stdout)["qpdf"][1]
+
+    def resolve(value):
+        """The dictionary (or other value) that <value> stands for."""
+        while isinstance(value, str) and value.endswith(" R"):
+            obj = objects.get("obj:" + value, {})
+            value = obj["stream"]["dict"] if "stream" in obj else obj.get("value")
+        return value
+
+    def data(ref):
+        stream = objects.get("obj:" + ref, {}).get("stream", {})
+        return base64.b64decode(stream.get("data", ""))
+
+    def check(where, content, resources):
+        toks = tokens(content)
+        used = {toks[i - 1] for i, t in enumerate(toks) if t == "gs" and i}
+        known = resolve((resolve(resources) or {}).get("/ExtGState")) or {}
+        for key in sorted(used - set(known)):
+            ng("%s, %s: %s gs, but no such ExtGState in its resources" % (name, where, key))
+        return len(used)
+
+    total = 0
+    for key, obj in objects.items():
+        if "stream" in obj:
+            d = obj["stream"]["dict"]
+            if d.get("/Subtype") == "/Form":
+                total += check("form " + key[4:], data(key[4:]), d.get("/Resources"))
+        elif isinstance(obj.get("value"), dict) and obj["value"].get("/Type") == "/Page":
+            d = obj["value"]
+            contents = d.get("/Contents", [])
+            if isinstance(contents, str):
+                contents = resolve(contents) if "stream" not in objects.get("obj:" + contents, {}) else [contents]
+            node, resources = d, None
+            while node is not None and resources is None:
+                resources = node.get("/Resources")
+                node = resolve(node.get("/Parent"))
+            total += check("page " + key[4:], b" ".join(data(c) for c in contents), resources)
+    if not total:
+        ng("%s: no ExtGState is set with gs" % name)
+
+
 def main(argv):
     check, args = argv[1], argv[2:]
     if check == "wrapped":
@@ -439,6 +497,8 @@ def main(argv):
         check_cases(*args)
     elif check == "extgstate":
         check_extgstate(args[0])
+    elif check == "resources":
+        check_resources(args[0])
     else:
         ng("unknown check " + check)
 
