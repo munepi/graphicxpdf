@@ -108,6 +108,7 @@ up\LaTeX{} or \LaTeX{} with dvipdfmx.  The package requires
 \TeX~Live 2026 and later.
 
 \section{Usage}
+\label{sec:usage}
 
 Load the package after \pkg{graphicx}:
 
@@ -226,6 +227,7 @@ the PDF management, \key{full} puts the included page into such a
 form with these engines (section~\ref{sec:how}).  Poppler and
 Ghostscript draw the file, and so does the renderer of macOS with
 \key{resetgstate=true}, with dvipdfmx, and with the PDF management.
+Section~\ref{sec:notes} has more about this.
 
 \paragraph{The driver}
 The driver is the one of \pkg{graphicx}.  The package also takes the
@@ -441,6 +443,127 @@ reference side by side.  The pages are the PDF files that
 \texttt{make test} compares, included as they are, so the file shows
 how a viewer renders them; for overprint, turn on the overprint
 preview of the viewer.
+
+\section{Notes on the PDF renderer of macOS}
+\label{sec:notes}
+
+These notes are about things outside the package: a defect of the PDF
+renderer of macOS, and where files that are made with \pkg{graphicx}
+meet it.  They are kept here because they explain the limitation of
+\key{resetgstate=full} in section~\ref{sec:usage}.  The package does
+nothing about them: it only sets the graphics state back to what the
+PDF specification says.
+
+\paragraph{The defect}
+The renderer of macOS (CoreGraphics; Preview, Quick Look and PDFKit
+show the same; seen with macOS 27.2.1, other versions were not tried)
+places a soft mask wrongly if
+\begin{itemize}
+\item the soft mask is set with \texttt{gs} inside a form XObject, and
+\item a form XObject on the way from the page to that \texttt{gs} is
+  not a transparency group (it has no \texttt{/Group}) and is moved
+  or scaled with \texttt{cm}.
+\end{itemize}
+The mask is then placed as if the transformation to the place of that
+form applied twice: with a form that is moved by $(50, 60)$, the mask
+is moved by $(100, 120)$; with a form that is scaled by 2, the mask is
+scaled by 4.  With the distances on a page, the mask is somewhere
+else, and what it masks is not drawn at all.  One form with
+\texttt{/Group} is not enough: every form on the way has to have it.
+
+The specification does not ask for a transparency group here.  The
+coordinate system of a soft mask is the one at the time of
+\texttt{gs} (\pdfref{section 7.5.4}{11.6.5.2}), in a form XObject as
+on a page.  Poppler and Ghostscript draw these files as expected.
+
+\paragraph{Where it shows}
+Table~\ref{tab:macos} has the result for a PDF file with a fading of
+Ti\emph{k}Z, which is a soft mask.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}p{.5\linewidth}ll@{}}
+\toprule
+ & \cs{includegraphics} & with \key{viewport} and \key{clip} \\
+\midrule
+pdf\TeX, Lua\TeX: without the package, \key{true}, and \key{full}
+  with the PDF management & drawn & not drawn \\
+pdf\TeX, Lua\TeX: \key{full} without the PDF management &
+  not drawn & not drawn \\
+dvipdfmx: without the package, \key{true}, \key{full} &
+  drawn & drawn \\
+Xe\TeX: without the package, \key{true}, \key{full} &
+  not drawn & not drawn \\
+\bottomrule
+\end{tabular}
+\caption{Whether the PDF renderer of macOS 27.2.1 draws an included
+  PDF file that uses a soft mask (\pkg{graphics-def} of \TeX~Live
+  2026).  Poppler draws it in all of these cases.}
+\label{tab:macos}
+\end{table}
+
+\noindent
+What decides is the forms on the way from the page to the included
+page:
+\begin{description}
+\item[The included page]
+  \texttt{pdftex.def}, \texttt{luatex.def} and \texttt{dvipdfmx.def}
+  mark it as a transparency group; \texttt{xetex.def} does not.  So
+  with Xe\TeX{} the file is not drawn, with or without the package.
+\item[\key{resetgstate=full} without the PDF management]
+  With pdf\TeX{} and Lua\TeX, the package puts the included page into
+  one more form (section~\ref{sec:how}), which is not a transparency
+  group.  With \texttt{/Group} on that form, the renderer of macOS
+  draws the file, but an opacity, a blend mode or a soft mask that has
+  leaked would then apply to the form as a whole, which is what
+  \key{full} is there to prevent.
+\item[Clipping]
+  With pdf\TeX{} and Lua\TeX, the driver makes a form for it (see
+  below), so the file is not drawn, with or without the package.
+\item[Images that do not come from \pkg{graphicx}]
+  An image that \pkg{pgf} includes on its own (\cs{pgfimage}, which is
+  how an externalised picture comes back) has no \texttt{/Group} and
+  does not pass \cs{Ginclude@pdf}.\footnote{%
+    \url{https://github.com/pgf-tikz/pgf/issues/1494}}
+  The package does not reach it.
+\end{description}
+
+\paragraph{The form that \texttt{pdftex.def} makes for clipping}
+With \key{clip} and a \key{viewport} or \key{trim},
+\cs{GPT@DoClipEnd} of \texttt{pdftex.def} puts the shifted image into
+a box of the size of the viewport and makes a form XObject of that box
+(\cs{pdfxform}; \texttt{luatex.def} does the same with
+\cs{saveboxresource}).  The bounding box of the form does the
+clipping.  There is a new form for each use, and it has no
+\texttt{/Group}.
+
+This is correct PDF.  To paint a form XObject is to save the graphics
+state, to apply the matrix of the form, to clip to its bounding box,
+to paint its content and to restore the graphics state
+(\pdfref{section 4.9}{8.10.1}): the same as \texttt{q} \dots{}
+\texttt{re W n} \dots{} \texttt{Q}, which is what \texttt{xetex.def}
+(\cs{GPT@clipbox}) and dvipdfmx (\texttt{clip} of the special
+\texttt{pdf:image}) write.  Only the renderer of macOS makes a
+difference between the two.
+
+The package takes the form as it is.  The operators (and the ExtGState
+of \key{resetgstate=full}) are written in front of all that
+\cs{Ginclude@pdf} makes, outside of this form, and the form starts
+with the graphics state at the time of its \texttt{Do}.  So it does
+not matter to the package whether the driver clips with a form or
+with a clipping path, and the package does not change how the driver
+clips.
+
+For \pkg{graphics-def}, there is an open issue about an included page
+that has a \texttt{/Group} of its own.\footnote{%
+  \url{https://github.com/latex3/graphics-def/issues/47} (December
+  2026).}
+With the change that is discussed there (the \texttt{/Group} on a
+form around the image), an included page without a \texttt{/Group} of
+its own would be a form without one: in a trial with a changed copy
+of \texttt{pdftex.def}, the renderer of macOS did not draw such a
+file with a soft mask.
 
 \section{History}
 
