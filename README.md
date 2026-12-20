@@ -152,6 +152,7 @@ A renderer does not show every change of the graphics state. This is what `test-
   * 4.5.4, 4.5.6, 4.5.7: rendering intents, overprint, colour operators
   * 4.9: form XObjects
   * 5.2 (tables 5.1 and 5.2): the text state
+  * 5.2.7: text knockout (ISO 32000-1: 9.3.8)
   * 6.5.1, 6.5.4: flatness tolerance, stroke adjustment
   * 7.5.2 to 7.5.5: blend mode, opacity, soft masks, transparency groups
 * ISO 32000-1:2008, *Document management -- Portable document format -- Part 1: PDF 1.7* (the copy that Adobe provides under an agreement with ISO). <https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf>
