@@ -13,7 +13,7 @@
 \usepackage{tcolorbox}
 \usepackage{booktabs}
 \usepackage[colorlinks, allcolors=blue!50!black]{hyperref}
-\newcommand*\gfxpdfversion{v0.2 (2026/12/17)}
+\newcommand*\gfxpdfversion{v0.3 (2026/12/25)}
 \newcommand*\cs[1]{\texttt{\char`\\#1}}
 \newcommand*\pkg[1]{\textsf{#1}}
 \newcommand*\key[1]{\texttt{#1}}
@@ -570,6 +570,16 @@ file with a soft mask.
 \section{History}
 
 \begin{description}
+\item[v0.3 (2026/12/25)] The PDF management of \LaTeX: with
+  \cs{DocumentMetadata}, \key{resetgstate=full} of pdf\TeX{} and
+  Lua\TeX{} gives the ExtGState dictionary to the PDF management and
+  sets it after the operators.  No form XObject is made for it there,
+  so the limitation with the PDF renderer of macOS that comes from
+  that form is gone there.  A new check of the tests: each ExtGState
+  that is set is in the resources of its page or form.  Notes on the
+  PDF renderer of macOS (section~\ref{sec:notes}).  The output
+  without the PDF management, and the one of dvipdfmx and Xe\TeX, has
+  not changed.
 \item[v0.2 (2026/12/17)] The parameters of the ExtGState dictionary:
   \key{resetgstate=full} is no longer provisional, and sets text
   knockout back as well (\texttt{/TK true}).  New tests with one
